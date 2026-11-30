@@ -1,6 +1,6 @@
 # m31 — Typed contract and binding parity
 
-**Status:** in_progress
+**Status:** done
 
 ## Goal
 
@@ -19,7 +19,7 @@ Last epic of the **0.2.0** release line (m28–m31). Binding API changes are bre
 - [x] Node: typed `index.d.ts`, async `openAsync` / `rebuildSnapshotAsync` / `watchPollAsync`, `watch()` no longer blocks the event loop, panics become JS errors
 - [x] Regression tests; `cargo fmt`, `clippy -D warnings`, `cargo test --workspace` green on Windows and Linux; npm and NuGet smokes green
 - [x] CHANGELOG 0.2.0 entries with migration notes; binding READMEs and COMPATIBILITY updated
-- [ ] PR CI on Windows/Linux/macOS
+- [x] PR CI on Windows/Linux/macOS
 
 ## Non-goals
 
