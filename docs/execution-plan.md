@@ -142,7 +142,8 @@ Path: [docs/epics/m28-ignore-correctness](epics/m28-ignore-correctness/)
 - [x] Real gitignore semantics via the `ignore` crate; nested files relative to their directory
 - [x] Reload ignore rules on rebuild; `find_owner` component boundaries
 - [x] Regression tests (11 new, 70 total green on Windows); version 0.1.12 prepared
-- [ ] PR CI on Windows/Linux/macOS; owner-authorized publish and tag `v0.1.12`
+- [x] Linux gates locally via WSL Docker (71 tests); PR #34 CI green on Windows/Linux/macOS
+- [ ] Merge PR #34; owner-authorized publish and tag `v0.1.12`
 
 ## Next
 
