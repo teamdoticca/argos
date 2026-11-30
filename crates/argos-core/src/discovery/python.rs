@@ -3,9 +3,9 @@ use crate::Result;
 use std::path::Path;
 
 /// Discover Python packages via `pyproject.toml`, `Pipfile`, or package-root `requirements.txt`.
-pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
+pub fn discover(tree: &super::walk::Tree) -> Result<Vec<WorkspaceNode>> {
     let mut out = Vec::new();
-    for path in super::walk::walk_entries(root) {
+    for path in tree.files.iter() {
         let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
             continue;
         };
@@ -75,7 +75,7 @@ mod tests {
             "[project]\nname='venv'\n",
         )
         .unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(&crate::discovery::walk::Tree::collect(root)).unwrap();
         assert_eq!(nodes.len(), 1);
         assert_eq!(nodes[0].id, "svc");
     }
@@ -86,7 +86,7 @@ mod tests {
         let root = dir.path();
         fs::create_dir_all(root.join("docs")).unwrap();
         fs::write(root.join("docs/requirements.txt"), "sphinx\n").unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(&crate::discovery::walk::Tree::collect(root)).unwrap();
         assert!(nodes.is_empty());
     }
 
@@ -96,7 +96,7 @@ mod tests {
         let root = dir.path();
         fs::write(root.join("requirements.txt"), "flask\n").unwrap();
         fs::write(root.join("app.py"), "").unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(&crate::discovery::walk::Tree::collect(root)).unwrap();
         assert_eq!(nodes.len(), 1);
         assert_eq!(nodes[0].source.manifest, "requirements.txt");
     }

@@ -3,9 +3,9 @@ use crate::Result;
 use std::path::Path;
 
 /// Android `settings.gradle(.kts)` plus fill-in `build.gradle(.kts)` modules.
-pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
+pub fn discover(tree: &super::walk::Tree) -> Result<Vec<WorkspaceNode>> {
     let mut out = Vec::new();
-    for path in super::walk::walk_entries(root) {
+    for path in tree.files.iter() {
         let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
             continue;
         };
@@ -54,7 +54,7 @@ mod tests {
         .unwrap();
         fs::create_dir_all(root.join("app")).unwrap();
         fs::write(root.join("app/build.gradle.kts"), "plugins {}\n").unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(&crate::discovery::walk::Tree::collect(root)).unwrap();
         assert!(nodes
             .iter()
             .any(|n| n.source.provider == "android-gradle"

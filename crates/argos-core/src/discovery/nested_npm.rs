@@ -4,9 +4,9 @@ use std::path::Path;
 
 /// Discover nested npm/yarn/pnpm packages via `package.json` anywhere under the root
 /// (not only root workspace manifests).
-pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
+pub fn discover(root: &Path, tree: &super::walk::Tree) -> Result<Vec<WorkspaceNode>> {
     let mut out = Vec::new();
-    for path in super::walk::walk_entries(root) {
+    for path in tree.files.iter() {
         if path.file_name().and_then(|s| s.to_str()) != Some("package.json") {
             continue;
         }
@@ -19,7 +19,7 @@ pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
         }
         // Skip obvious test asset stubs if desired — still discoverable; leave included
         // for parity (ignore engine / planner may no-op empty watches).
-        out.push(package_node(dir, &path));
+        out.push(package_node(dir, path));
     }
     Ok(out)
 }
@@ -57,7 +57,7 @@ mod tests {
         let root = dir.path();
         fs::create_dir_all(root.join("apps/web")).unwrap();
         fs::write(root.join("apps/web/package.json"), r#"{"name":"web"}"#).unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(root, &crate::discovery::walk::Tree::collect(root)).unwrap();
         assert!(nodes.iter().any(|n| n.id == "web"));
         assert_eq!(nodes[0].source.provider, "npm-nested");
     }

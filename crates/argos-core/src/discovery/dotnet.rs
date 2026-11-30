@@ -4,13 +4,17 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// Discover .NET projects (`.csproj`) and solution members as package nodes.
-pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
+pub fn discover(tree: &super::walk::Tree) -> Result<Vec<WorkspaceNode>> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
 
     // Prefer .sln Project entries when present (higher signal), then fill with loose .csproj.
-    for sln in find_files(root, "sln")? {
-        for proj in parse_sln_projects(&sln)? {
+    for sln in find_files(tree, "sln") {
+        // An unreadable solution is skipped; loose .csproj files still apply.
+        let Ok(projects) = parse_sln_projects(&sln) else {
+            continue;
+        };
+        for proj in projects {
             let dir = proj
                 .parent()
                 .map(|p| p.to_path_buf())
@@ -23,7 +27,7 @@ pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
         }
     }
 
-    for csproj in find_files(root, "csproj")? {
+    for csproj in find_files(tree, "csproj") {
         let Some(dir) = csproj.parent() else {
             continue;
         };
@@ -64,18 +68,18 @@ fn csproj_node(dir: &Path, manifest: &Path, provider: &str) -> WorkspaceNode {
     }
 }
 
-fn find_files(root: &Path, extension: &str) -> Result<Vec<PathBuf>> {
+fn find_files(tree: &super::walk::Tree, extension: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    for path in super::walk::walk_entries(root) {
+    for path in tree.files.iter() {
         if path
             .extension()
             .and_then(|e| e.to_str())
             .is_some_and(|e| e.eq_ignore_ascii_case(extension))
         {
-            out.push(path);
+            out.push(path.clone());
         }
     }
-    Ok(out)
+    out
 }
 
 fn parse_sln_projects(sln: &Path) -> Result<Vec<PathBuf>> {
@@ -131,7 +135,7 @@ mod tests {
             r#"<Project Sdk="Microsoft.NET.Sdk"></Project>"#,
         )
         .unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(&crate::discovery::walk::Tree::collect(root)).unwrap();
         assert!(nodes.iter().any(|n| n.id == "App"));
         assert_eq!(nodes[0].source.provider, "dotnet-csproj");
     }

@@ -29,19 +29,43 @@ pub fn is_skip_dir_name(name: &str) -> bool {
     SKIP_DIR_NAMES.iter().any(|s| name.eq_ignore_ascii_case(s))
 }
 
-pub fn walk_entries(root: &Path) -> impl Iterator<Item = PathBuf> {
-    WalkDir::new(root)
-        .follow_links(false)
-        .into_iter()
-        .filter_entry(|e| {
-            if !e.file_type().is_dir() {
-                return true;
+/// One walk of the workspace tree (skip list applied), shared by every walking provider.
+#[derive(Debug, Default)]
+pub struct Tree {
+    pub files: Vec<PathBuf>,
+    pub dirs: Vec<PathBuf>,
+}
+
+impl Tree {
+    pub fn collect(root: &Path) -> Self {
+        let mut tree = Tree::default();
+        let walker = WalkDir::new(root)
+            .follow_links(false)
+            .sort_by_file_name()
+            .into_iter()
+            .filter_entry(|e| {
+                if !e.file_type().is_dir() {
+                    return true;
+                }
+                let name = e.file_name().to_string_lossy();
+                !is_skip_dir_name(&name)
+            });
+        for entry in walker.flatten() {
+            if entry.file_type().is_dir() {
+                tree.dirs.push(entry.into_path());
+            } else {
+                tree.files.push(entry.into_path());
             }
-            let name = e.file_name().to_string_lossy();
-            !is_skip_dir_name(&name)
-        })
-        .flatten()
-        .map(|e| e.into_path())
+        }
+        tree
+    }
+
+    /// Files whose name equals `name` exactly.
+    pub fn files_named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a PathBuf> + 'a {
+        self.files
+            .iter()
+            .filter(move |p| p.file_name().and_then(|s| s.to_str()) == Some(name))
+    }
 }
 
 pub fn dir_id(dir: &Path, fallback: &str) -> String {

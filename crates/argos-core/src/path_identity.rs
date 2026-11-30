@@ -39,31 +39,65 @@ impl PathIdentity {
     }
 }
 
+/// Whether paths under `root` are case-sensitive. Never writes to disk.
+///
+/// Flips the case of the root's own name (or of an entry inside it) and checks whether the
+/// flipped path resolves to the same file. Falls back to the platform default (Windows and
+/// macOS insensitive, others sensitive) when nothing can be probed.
 pub fn detect_case_sensitivity(root: &Path) -> bool {
-    // Probe: on case-insensitive FS, creating/opening differently cased names collide.
-    // Default heuristic by platform; refined when probe file can be written.
+    let default = !(cfg!(windows) || cfg!(target_os = "macos"));
     if cfg!(windows) {
-        false
-    } else if cfg!(target_os = "macos") {
-        // Often case-insensitive by default (APFS can vary); treat as insensitive unless proven.
-        !probe_case_sensitive(root)
-    } else {
-        true
+        // NTFS per-directory case sensitivity is rare; keep the documented default.
+        return false;
     }
+    probe_case_sensitive(root).unwrap_or(default)
 }
 
-fn probe_case_sensitive(root: &Path) -> bool {
-    let probe = root.join(".argos_case_probe_UPPER");
-    let lower = root.join(".argos_case_probe_upper");
-    let _ = std::fs::remove_file(&probe);
-    let _ = std::fs::remove_file(&lower);
-    if std::fs::write(&probe, b"x").is_err() {
-        return !cfg!(windows);
+fn probe_case_sensitive(root: &Path) -> Option<bool> {
+    let root = canonicalize_lossy(root);
+    let mut candidates: Vec<PathBuf> = vec![root.clone()];
+    if let Ok(rd) = std::fs::read_dir(&root) {
+        candidates.extend(rd.flatten().take(64).map(|e| e.path()));
     }
-    let sensitive = !lower.exists() || probe.canonicalize().ok() != lower.canonicalize().ok();
-    let _ = std::fs::remove_file(&probe);
-    let _ = std::fs::remove_file(&lower);
-    sensitive
+    for original in candidates {
+        let Some(name) = original.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let flipped: String = name
+            .chars()
+            .map(|c| {
+                if c.is_lowercase() {
+                    c.to_uppercase().next().unwrap_or(c)
+                } else {
+                    c.to_lowercase().next().unwrap_or(c)
+                }
+            })
+            .collect();
+        if flipped == name {
+            continue;
+        }
+        let Some(parent) = original.parent() else {
+            continue;
+        };
+        let other = parent.join(&flipped);
+        return Some(match std::fs::metadata(&other) {
+            Ok(meta) => !same_file(&original, &meta),
+            Err(_) => true,
+        });
+    }
+    None
+}
+
+#[cfg(unix)]
+fn same_file(original: &Path, other: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(original).is_ok_and(|m| m.dev() == other.dev() && m.ino() == other.ino())
+}
+
+#[cfg(not(unix))]
+fn same_file(original: &Path, other: &std::fs::Metadata) -> bool {
+    std::fs::metadata(original)
+        .is_ok_and(|m| m.len() == other.len() && m.is_dir() == other.is_dir())
 }
 
 pub fn canonicalize_lossy(path: &Path) -> PathBuf {

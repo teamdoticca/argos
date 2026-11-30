@@ -120,7 +120,10 @@ pub fn discover_filesystem_root(
     };
 
     Ok(FilesystemDiscovery {
-        topology: TopologyResult { nodes: vec![node] },
+        topology: TopologyResult {
+            nodes: vec![node],
+            issues: Vec::new(),
+        },
         coverage,
     })
 }

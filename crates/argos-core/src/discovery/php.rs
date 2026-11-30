@@ -1,11 +1,10 @@
 use crate::model::{Confidence, DiscoverySource, NodeKind, WorkspaceNode};
 use crate::Result;
-use std::path::Path;
 
 /// Discover PHP Composer packages (`composer.json` outside `vendor/`).
-pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
+pub fn discover(tree: &super::walk::Tree) -> Result<Vec<WorkspaceNode>> {
     let mut out = Vec::new();
-    for path in super::walk::walk_entries(root) {
+    for path in tree.files.iter() {
         if path.file_name().and_then(|s| s.to_str()) != Some("composer.json") {
             continue;
         }
@@ -44,7 +43,7 @@ mod tests {
             r#"{"name":"slim/slim"}"#,
         )
         .unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(&crate::discovery::walk::Tree::collect(root)).unwrap();
         assert_eq!(nodes.len(), 1);
         assert_eq!(nodes[0].id, "app");
         assert_eq!(nodes[0].source.provider, "php-composer");

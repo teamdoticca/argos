@@ -3,9 +3,9 @@ use crate::Result;
 use std::path::Path;
 
 /// Dockerfile, Compose, Bicep, and `azure.yaml` as high-signal ops nodes.
-pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
+pub fn discover(tree: &super::walk::Tree) -> Result<Vec<WorkspaceNode>> {
     let mut out = Vec::new();
-    for path in super::walk::walk_entries(root) {
+    for path in tree.files.iter() {
         if !path.is_file() {
             continue;
         }
@@ -13,15 +13,15 @@ pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
             continue;
         };
         if is_dockerfile_name(name) {
-            out.push(file_node(&path, "dockerfile", name));
+            out.push(file_node(path, "dockerfile", name));
             continue;
         }
         if is_compose_name(name) {
-            out.push(file_node(&path, "compose", name));
+            out.push(file_node(path, "compose", name));
             continue;
         }
         if name.eq_ignore_ascii_case("azure.yaml") || name.eq_ignore_ascii_case("azure.yml") {
-            out.push(file_node(&path, "azure-yaml", name));
+            out.push(file_node(path, "azure-yaml", name));
             continue;
         }
         if path
@@ -29,7 +29,7 @@ pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
             .and_then(|e| e.to_str())
             .is_some_and(|e| e.eq_ignore_ascii_case("bicep"))
         {
-            out.push(file_node(&path, "bicep", name));
+            out.push(file_node(path, "bicep", name));
         }
     }
     Ok(out)
@@ -49,12 +49,12 @@ fn file_node(path: &Path, provider: &str, manifest: &str) -> WorkspaceNode {
     }
 }
 
-fn is_dockerfile_name(name: &str) -> bool {
+pub(crate) fn is_dockerfile_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     lower == "dockerfile" || lower.starts_with("dockerfile.")
 }
 
-fn is_compose_name(name: &str) -> bool {
+pub(crate) fn is_compose_name(name: &str) -> bool {
     matches!(
         name.to_ascii_lowercase().as_str(),
         "docker-compose.yml" | "docker-compose.yaml" | "compose.yml" | "compose.yaml"
@@ -127,7 +127,7 @@ mod tests {
         .unwrap();
         fs::write(root.join("infra.bicep"), "param x string\n").unwrap();
         fs::write(root.join("azure.yaml"), "name: demo\n").unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(&crate::discovery::walk::Tree::collect(root)).unwrap();
         assert!(nodes.iter().any(|n| n.source.provider == "dockerfile"));
         assert!(nodes.iter().any(|n| n.source.provider == "compose"));
         assert!(nodes.iter().any(|n| n.source.provider == "bicep"));

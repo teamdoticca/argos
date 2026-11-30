@@ -1,11 +1,10 @@
 use crate::model::{Confidence, DiscoverySource, NodeKind, WorkspaceNode};
 use crate::Result;
-use std::path::Path;
 
 /// Discover Maven modules (`pom.xml`).
-pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
+pub fn discover(tree: &super::walk::Tree) -> Result<Vec<WorkspaceNode>> {
     let mut out = Vec::new();
-    for path in super::walk::walk_entries(root) {
+    for path in tree.files.iter() {
         if path.file_name().and_then(|s| s.to_str()) != Some("pom.xml") {
             continue;
         }
@@ -39,7 +38,7 @@ mod tests {
         fs::write(root.join("pom.xml"), "<project></project>\n").unwrap();
         fs::create_dir_all(root.join("target")).unwrap();
         fs::write(root.join("target/pom.xml"), "<project></project>\n").unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(&crate::discovery::walk::Tree::collect(root)).unwrap();
         assert_eq!(nodes.len(), 1);
         assert_eq!(nodes[0].source.provider, "maven");
     }

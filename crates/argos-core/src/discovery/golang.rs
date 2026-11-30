@@ -3,9 +3,9 @@ use crate::Result;
 use std::path::{Path, PathBuf};
 
 /// Discover Go modules (`go.mod`) and `go.work` members.
-pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
+pub fn discover(tree: &super::walk::Tree) -> Result<Vec<WorkspaceNode>> {
     let mut out = Vec::new();
-    for work in find_named(root, "go.work") {
+    for work in find_named(tree, "go.work") {
         let Some(work_dir) = work.parent() else {
             continue;
         };
@@ -16,7 +16,7 @@ pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
             }
         }
     }
-    for gomod in find_named(root, "go.mod") {
+    for gomod in find_named(tree, "go.mod") {
         let Some(dir) = gomod.parent() else {
             continue;
         };
@@ -39,10 +39,8 @@ fn go_node(dir: &Path, provider: &str) -> WorkspaceNode {
     }
 }
 
-fn find_named(root: &Path, file_name: &str) -> Vec<PathBuf> {
-    super::walk::walk_entries(root)
-        .filter(|p| p.file_name().and_then(|s| s.to_str()) == Some(file_name))
-        .collect()
+fn find_named(tree: &super::walk::Tree, file_name: &str) -> Vec<PathBuf> {
+    tree.files_named(file_name).cloned().collect()
 }
 
 fn parse_go_work(path: &Path) -> Vec<String> {
@@ -99,7 +97,7 @@ mod tests {
         fs::create_dir_all(root.join("svc")).unwrap();
         fs::write(root.join("svc/go.mod"), "module example.com/svc\n").unwrap();
         fs::write(root.join("svc/main.go"), "package main\n").unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(&crate::discovery::walk::Tree::collect(root)).unwrap();
         assert!(nodes
             .iter()
             .any(|n| n.id == "svc" && n.source.provider == "go-mod"));
@@ -114,7 +112,7 @@ mod tests {
         fs::create_dir_all(root.join("b")).unwrap();
         fs::write(root.join("a/go.mod"), "module a\n").unwrap();
         fs::write(root.join("b/go.mod"), "module b\n").unwrap();
-        let nodes = discover(root).unwrap();
+        let nodes = discover(&crate::discovery::walk::Tree::collect(root)).unwrap();
         assert!(nodes
             .iter()
             .any(|n| n.id == "a" && n.source.provider == "go-work"));
