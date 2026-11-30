@@ -2,7 +2,7 @@
 
 in_progress
 
-Branch `fix/m28-ignore-correctness`. Implementation complete and version **0.1.12** prepared; PR [#34](https://github.com/teamdoticca/argos/pull/34) CI green on Windows/Linux/macOS; awaiting merge and owner-authorized publish.
+Branch `fix/m28-ignore-correctness`. Implementation complete and version **0.1.12** prepared; PR [#34](https://github.com/teamdoticca/argos/pull/34) CI green on Windows/Linux/macOS and merged as `a5be853`; awaiting owner-authorized publish.
 
 - `IgnoreEngine` rebuilt on the `ignore` crate: root-relative evaluation, outside-root common-ancestor handling, case folding, gitignore semantics, nested files relative to their directory, nested scan skips hard defaults.
 - Ignore rules reload on `rebuild_snapshot`; ignore patterns are part of the content fingerprint.

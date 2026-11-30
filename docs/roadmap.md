@@ -44,12 +44,13 @@ Argos is public; anonymous clone and README access succeeded. Master requires PR
 | m26 Filesystem library mode | [done/m26-filesystem-library-mode](done/m26-filesystem-library-mode/) | done |
 | m27 Ignore access watch noise | [done/m27-ignore-access-watch-noise](done/m27-ignore-access-watch-noise/) | done |
 | m28 Ignore correctness | [epics/m28-ignore-correctness](epics/m28-ignore-correctness/) | in_progress |
+| m29 Watch pipeline | [epics/m29-watch-pipeline](epics/m29-watch-pipeline/) | in_progress |
 
 Dependency maintenance completed 2026-09-19: [PR #10](https://github.com/teamdoticca/argos/pull/10) consolidated TOML document parsing, coordinated napi 3/CLI migration, uuid/napi-build patches and Cargo napi grouping. Final PR-head and merged-master workflows passed; superseded proposals #3 through #8 are closed. Local Windows/Linux strict Rust gates and 38 tests each also passed. Evidence is archived with m24; the changes shipped in the separately authorized m25 release.
 
 Packaging maintenance: the managed Argos NuGet wrapper now has a stable public strong-name identity and targets .NET 8, .NET 9, and .NET 10 for C# consumers. This does not change the WorkspaceSnapshot contract, native artifacts, or NuGet publication policy.
 
-Package line **0.1.11** is public ([npm](https://www.npmjs.com/package/@teamdoticca/argos/v/0.1.11), [NuGet](https://www.nuget.org/packages/Argos/0.1.11), [v0.1.11](https://github.com/teamdoticca/argos/releases/tag/v0.1.11)). Bassode should pin `@teamdoticca/argos@0.1.11`. **m28 Ignore correctness** is `in_progress` (root-relative ignore evaluation, case folding, gitignore semantics, owner boundaries; target 0.1.12).
+Package line **0.1.11** is public ([npm](https://www.npmjs.com/package/@teamdoticca/argos/v/0.1.11), [NuGet](https://www.nuget.org/packages/Argos/0.1.11), [v0.1.11](https://github.com/teamdoticca/argos/releases/tag/v0.1.11)). Bassode should pin `@teamdoticca/argos@0.1.11`. **m28 Ignore correctness** is `in_progress` (root-relative ignore evaluation, case folding, gitignore semantics, owner boundaries; target 0.1.12), merged in [PR #34](https://github.com/teamdoticca/argos/pull/34) and awaiting publish. **m29 Watch pipeline** is `in_progress` in parallel at the owner's request (ignore-filtered watch events, re-arm, recovery classification, shared session).
 
 ## Done
 

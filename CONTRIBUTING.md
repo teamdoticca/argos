@@ -14,7 +14,7 @@ Use English in repository files. Follow the [code of conduct](CODE_OF_CONDUCT.md
 - Windows x64: Visual Studio C++ desktop build tools and Windows SDK. PowerShell 7 is required for the scripts.
 - Linux: a C compiler/linker and glibc. macOS: Xcode command-line tools.
 - Node.js 22 or 24 and npm for the Node binding; .NET SDK 8 or newer for the managed wrapper.
-- Docker Desktop with Linux containers is the fallback when Windows cannot run a Linux check.
+- Docker for Linux checks from Windows: Docker Desktop with Linux containers, or Docker Engine inside WSL.
 
 ## Verification
 
@@ -25,7 +25,13 @@ From the repository root:
 ./scripts/verify.ps1 -Docker
 ```
 
-The Windows script locates a complete MSVC installation rather than trusting the newest Visual Studio directory. The Docker check mounts sources read-only and stores Cargo output in dedicated Docker volumes; it verifies Linux, not Windows or macOS. It downloads the pinned Rust image on first use. It never installs or repairs Visual Studio with administrator privileges.
+On Linux, or from a WSL shell with Docker Engine:
+
+```sh
+./scripts/verify-linux.sh
+```
+
+The Windows script locates a complete MSVC installation rather than trusting the newest Visual Studio directory. The Docker check mounts sources read-only and stores Cargo output in dedicated Docker volumes; it verifies Linux, not Windows or macOS. Without a Windows `docker` CLI, `-Docker` runs `scripts/verify-linux.sh` through WSL. It downloads the pinned Rust image on first use. It never installs or repairs Visual Studio with administrator privileges.
 
 On a configured Unix host, the equivalent Rust checks are:
 
