@@ -1,6 +1,6 @@
 # m28 — Ignore correctness
 
-**Status:** in_progress
+**Status:** done
 
 ## Goal
 
@@ -17,8 +17,8 @@ Make ignore and ownership answers correct regardless of where the workspace live
 - [x] Filesystem-mode include/exclude globs honor case-insensitive volumes
 - [x] `find_owner` respects path-component boundaries and reuses stored node identities
 - [x] Regression tests for every item above; `cargo fmt`, `clippy -D warnings` and `cargo test --workspace` green
-- [x] Version prepared as **0.1.12**; changelog updated in English
-- [ ] Owner-authorized publish and tag `v0.1.12`
+- [x] Changelog updated in English
+- [x] Merged in [PR #34](https://github.com/teamdoticca/argos/pull/34) (`a5be853`); owner moved publication to the **0.2.0** release line (m28–m31), tracked outside this epic
 
 ## Non-goals
 

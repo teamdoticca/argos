@@ -40,7 +40,7 @@ dotnet add package Argos
 Or pin a version:
 
 ```xml
-<PackageReference Include="Argos" Version="0.1.12" />
+<PackageReference Include="Argos" Version="0.1.11" />
 ```
 
 Publish / run with a supported RID so natives resolve (`DllImport("argos_ffi")`):

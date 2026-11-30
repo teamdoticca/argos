@@ -4,10 +4,10 @@ Live status. Update on every meaningful progress.
 
 ## Current
 
-- **Active epics:** [m28-ignore-correctness](epics/m28-ignore-correctness/) (`in_progress`, merged in PR #34, awaiting owner-authorized 0.1.12 publish) and [m29-watch-pipeline](epics/m29-watch-pipeline/) (`in_progress`, opened in parallel at the owner's request).
+- **Active epic:** none. Next: m30 discovery robustness.
 - **Status:** m27 closed; public **0.1.11** published from `b8e608ccba4ea43295848f2d83bfd04f67fdd46c`.
 - **Owner approval (2026-09-19):** Policies, monitored mailbox and distribution rights confirmed; completion of public launch authorized after readiness checks passed.
-- **Last update:** 2026-11-30 - m28 [PR #34](https://github.com/teamdoticca/argos/pull/34) merged as `a5be853`; 0.1.12 not yet published. m29 watch pipeline rebased onto master on branch `feat/m29-watch-pipeline` (shared watch session, ignore-filtered workspace events, recovery classification, re-arm and root restore); local Windows and Linux gates green; [PR #35](https://github.com/teamdoticca/argos/pull/35) CI green. Owner chose to ship m28 and m29 together as 0.1.12.
+- **Last update:** 2026-11-30 - Closed m28 ([PR #34](https://github.com/teamdoticca/argos/pull/34)) and m29 ([PR #35](https://github.com/teamdoticca/argos/pull/35)). Owner chose one **0.2.0** release for m28–m31; 0.1.12 will not be published. Versions set to 0.2.0 (in preparation).
 
 ## Completed
 
@@ -131,40 +131,32 @@ Path: [docs/done/m27-ignore-access-watch-noise](done/m27-ignore-access-watch-noi
 - [x] Unit + Linux integration + Bookworm Node `followConfined` idle-scan evidence.
 - [x] [PR #31](https://github.com/teamdoticca/argos/pull/31) merged; public **0.1.11** on npmjs + nuget.org; tag [v0.1.11](https://github.com/teamdoticca/argos/releases/tag/v0.1.11).
 
+### m28-ignore-correctness (done)
+
+Path: [docs/done/m28-ignore-correctness](done/m28-ignore-correctness/)
+
+- [x] Root-relative, case-folded gitignore-semantics ignore engine; reload on rebuild; `find_owner` boundaries.
+- [x] Windows 70 / Linux 71 tests; PR CI green on Windows/Linux/macOS.
+- [x] [PR #34](https://github.com/teamdoticca/argos/pull/34) merged as `a5be853`; ships in 0.2.0.
+
+### m29-watch-pipeline (done)
+
+Path: [docs/done/m29-watch-pipeline](done/m29-watch-pipeline/)
+
+- [x] Shared `WatchSession`; ignore-filtered workspace events; recovery classification; re-arm and root restore.
+- [x] Buffer clamp, C ABI panic guard; `scripts/verify-linux.sh`.
+- [x] Windows 82 / Linux 83 tests; [PR #35](https://github.com/teamdoticca/argos/pull/35) merged as `63b427b`; ships in 0.2.0.
+
 ## In progress
 
-### m28-ignore-correctness (in_progress)
-
-Path: [docs/epics/m28-ignore-correctness](epics/m28-ignore-correctness/)
-
-- [x] Root-relative ignore evaluation; outside-root paths use common-ancestor components
-- [x] Case-insensitive hard defaults, gitignore and filesystem filters
-- [x] Real gitignore semantics via the `ignore` crate; nested files relative to their directory
-- [x] Reload ignore rules on rebuild; `find_owner` component boundaries
-- [x] Regression tests (11 new, 70 total green on Windows); version 0.1.12 prepared
-- [x] Linux gates locally via WSL Docker (71 tests); PR #34 CI green on Windows/Linux/macOS
-- [x] PR #34 merged as `a5be853`
-- [ ] Owner-authorized publish and tag `v0.1.12`
-
-### m29-watch-pipeline (in_progress)
-
-Path: [docs/epics/m29-watch-pipeline](epics/m29-watch-pipeline/)
-
-- [x] Shared `WatchSession` in `argos-backend`; C ABI and Node binding use it
-- [x] Ignore-filtered workspace events; ignored manifests never rebuild; ignore-file edits rebuild once per poll
-- [x] Recovery only for overflow / watch-failed / root-unavailable; re-arm on plan change and watch failure
-- [x] Root loss degrades once; root return recovers, re-arms and emits `root-restored`
-- [x] `eventBufferCapacity` clamp; C ABI panic guard and shared handle borrow
-- [x] Regression tests (12 new): 82 green on Windows, 83 green on Linux via WSL Docker
-- [x] Owner decision: ships with m28 in 0.1.12
-- [ ] Merge [PR #35](https://github.com/teamdoticca/argos/pull/35); owner-authorized publish and tag `v0.1.12`
+None.
 
 ## Next
 
-1. Bassode pins `@teamdoticca/argos@0.1.11` until 0.1.12 ships.
-2. Planned after m29: m30 discovery robustness (unique node IDs, single walk, degraded open on malformed manifests), m31 typed contract and binding parity.
+1. Bassode pins `@teamdoticca/argos@0.1.11` until 0.2.0 ships.
+2. Release line 0.2.0: m30 discovery robustness (unique node IDs, single walk, degraded open on malformed manifests, full topology-manifest list), then m31 typed contract and binding parity; publish 0.2.0 with migration notes after owner authorization.
 3. Mnemon integration updates and an optional MCP wrapper epic remain separately scoped (not started).
-4. Follow the [release checklist](RELEASING.md) for future versions; never republish 0.1.11 or retarget its tag.
+4. Follow the [release checklist](RELEASING.md) for future versions; never republish 0.1.11 or retarget its tag; never publish 0.1.12.
 
 ## Blockers
 
