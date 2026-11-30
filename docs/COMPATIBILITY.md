@@ -19,11 +19,11 @@ Linux binaries are built on the workflow's Ubuntu runner. Older glibc distributi
 
 ## Lifecycle
 
-Open a workspace, read its immutable snapshot, then optionally watch. An empty repository may yield a fallback root rather than package nodes. Parsing a snapshot in .NET requires disposing the resulting JsonDocument separately from the workspace.
+Open a workspace, read its immutable snapshot, then optionally watch. An empty repository may yield a fallback root rather than package nodes. The contract is published as JSON Schema (`contract/argos.schema.json`); the TypeScript declarations and the .NET records mirror it, and both bindings expose the same operations (`explainPath`, `explainScope`, `findOwner`, `listNodes`, `listScopes`, `health`, `platformInfo`, snapshot validation, `computeDelta`, `getAffectedScopes`, watch). `getAffectedScopes` returns scope node IDs only. Malformed open-options JSON fails `Open` in both bindings.
 
-Use one watcher/enumerator per workspace. In .NET, pass a CancellationToken to WatchAsync and await enumeration completion before Dispose/DisposeAsync. Cancellation may throw OperationCanceledException. OpenAsync performs its open synchronously and checks cancellation before opening; it does not interrupt an in-progress scan. Serialize calls yourself; do not race reads, rebuilds or disposal against watch polling.
+Use one watcher/enumerator per workspace. In .NET, pass a CancellationToken to WatchAsync; cancellation may throw OperationCanceledException. The native handle is a SafeHandle: calls may run concurrently, Dispose/DisposeAsync waits for in-flight native calls, and later calls (including a running WatchAsync) throw ObjectDisposedException. OpenAsync and RebuildSnapshotAsync run on the thread pool; cancellation is checked before the work starts and does not interrupt an in-progress scan.
 
-In Node, pass an AbortSignal to watch, await termination, then call close in a finally block. The helper polls roughly every 50 ms; cancellation is cooperative. Ending iteration runs watchStop. Do not close the workspace while an iterator is still active.
+In Node, pass an AbortSignal to watch, await termination, then call close in a finally block. The helper awaits `watchPollAsync()` (libuv thread pool) roughly every 50 ms, so the event loop stays free; cancellation is cooperative. Ending iteration runs watchStop. Do not close the workspace while an iterator is still active. `openAsync` and `rebuildSnapshotAsync` also run off the event loop, and Rust panics surface as JS errors (`panic: …`).
 
 Topology events can rebuild the snapshot. Events are filesystem notifications, not a durable, ordered audit log or a guaranteed one-event-per-edit stream. Reconcile against CurrentSnapshot after topology/recovery changes. Consumers must handle missed/coalesced events and periodic reconciliation where correctness requires it.
 

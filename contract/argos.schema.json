@@ -1,0 +1,705 @@
+{
+  "$defs": {
+    "Confidence": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "type": "string"
+    },
+    "CoverageReport": {
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "notes": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "requiresReconciliation": {
+          "default": false,
+          "type": "boolean"
+        },
+        "skippedLinks": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "skippedOutsideRoot": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unreadable": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "complete"
+      ],
+      "type": "object"
+    },
+    "DiscoverySource": {
+      "properties": {
+        "manifest": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "manifest"
+      ],
+      "type": "object"
+    },
+    "DomainEvent": {
+      "oneOf": [
+        {
+          "properties": {
+            "fromPath": {
+              "description": "Prior path when a reliable rename is reported.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "$ref": "#/$defs/FileEventKind"
+            },
+            "node": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "reason": {
+              "description": "Recovery / uncertainty reason (`overflow`, `root-unavailable`, …).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scope": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "stream": {
+              "const": "file",
+              "type": "string"
+            },
+            "toPath": {
+              "description": "New path when a reliable rename is reported.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "stream",
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/WorkspaceEventKind"
+            },
+            "node": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "stream": {
+              "const": "workspace",
+              "type": "string"
+            }
+          },
+          "required": [
+            "stream",
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ExplainPathResult": {
+      "properties": {
+        "exists": {
+          "type": "boolean"
+        },
+        "ignoreRule": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ignoreSource": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ignored": {
+          "type": "boolean"
+        },
+        "node": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "watched": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "exists",
+        "watched",
+        "ignored"
+      ],
+      "type": "object"
+    },
+    "ExplainScopeResult": {
+      "properties": {
+        "excluded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "included": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rules": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "included",
+        "excluded",
+        "rules"
+      ],
+      "type": "object"
+    },
+    "FileEventKind": {
+      "enum": [
+        "fileCreated",
+        "fileModified",
+        "fileDeleted",
+        "fileRenamed",
+        "scopeRescan"
+      ],
+      "type": "string"
+    },
+    "FilesystemSection": {
+      "properties": {
+        "artifacts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "caseSensitive": {
+          "type": "boolean"
+        },
+        "semantics": {
+          "$ref": "#/$defs/PathSemantics"
+        },
+        "symlinkMode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "caseSensitive",
+        "symlinkMode",
+        "semantics",
+        "artifacts"
+      ],
+      "type": "object"
+    },
+    "HealthReport": {
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "IdentitySection": {
+      "properties": {
+        "contentVersion": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mode": {
+          "default": "workspace",
+          "description": "`\"workspace\"` (default) or `\"filesystem\"`. Additive field; older consumers ignore it.",
+          "type": "string"
+        },
+        "previousContentVersion": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "previousSnapshotVersion": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "root": {
+          "type": "string"
+        },
+        "schemaVersion": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "snapshotVersion": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/SnapshotState"
+        },
+        "workspaceId": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "schemaVersion",
+        "snapshotVersion",
+        "contentVersion",
+        "state",
+        "root"
+      ],
+      "type": "object"
+    },
+    "ModelSection": {
+      "properties": {
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/WorkspaceNode"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "nodes"
+      ],
+      "type": "object"
+    },
+    "NodeKind": {
+      "enum": [
+        "package",
+        "gitSubmodule",
+        "importedFolder",
+        "osArtifact"
+      ],
+      "type": "string"
+    },
+    "OpenOptions": {
+      "description": "Options for [`Workspace::open`]. Bindings accept the same fields as camelCase JSON.",
+      "properties": {
+        "eventBufferCapacity": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "exclude": {
+          "default": null,
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "include": {
+          "default": null,
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mode": {
+          "default": null,
+          "description": "`\"workspace\"` (default) or `\"filesystem\"`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "symlinkMode": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "OwnerHit": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/NodeKind"
+        },
+        "nodeId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nodeId",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "PathFilterSpec": {
+      "properties": {
+        "exclude": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "include": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "PathIdentity": {
+      "properties": {
+        "display": {
+          "type": "string"
+        },
+        "key": {
+          "description": "Canonical absolute path string used for equality.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "display"
+      ],
+      "type": "object"
+    },
+    "PathSemantics": {
+      "properties": {
+        "caseSensitive": {
+          "type": "boolean"
+        },
+        "followsSymlinks": {
+          "type": "boolean"
+        },
+        "symlinkPolicy": {
+          "default": "follow",
+          "description": "Mirrors open `symlinkMode` (`follow` | `nofollow` | `followConfined`). Additive.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "caseSensitive",
+        "followsSymlinks"
+      ],
+      "type": "object"
+    },
+    "PlanningSection": {
+      "properties": {
+        "coverage": {
+          "$ref": "#/$defs/CoverageReport",
+          "default": {
+            "complete": false,
+            "notes": [],
+            "requiresReconciliation": false,
+            "skippedLinks": [],
+            "skippedOutsideRoot": [],
+            "unreadable": []
+          }
+        },
+        "filters": {
+          "$ref": "#/$defs/PathFilterSpec",
+          "default": {
+            "exclude": [],
+            "include": []
+          }
+        },
+        "ignores": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "scopes": {
+          "items": {
+            "$ref": "#/$defs/WatchScope"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ignores",
+        "scopes"
+      ],
+      "type": "object"
+    },
+    "PlatformInfo": {
+      "properties": {
+        "backend": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "caseSensitive": {
+          "type": "boolean"
+        },
+        "os": {
+          "type": "string"
+        },
+        "symlinkMode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "os",
+        "caseSensitive",
+        "symlinkMode"
+      ],
+      "type": "object"
+    },
+    "SnapshotDelta": {
+      "properties": {
+        "addedNodes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "changedScopes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "contentChanged": {
+          "type": "boolean"
+        },
+        "removedNodes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "addedNodes",
+        "removedNodes",
+        "changedScopes",
+        "contentChanged"
+      ],
+      "type": "object"
+    },
+    "SnapshotState": {
+      "enum": [
+        "ready",
+        "degraded",
+        "recovering"
+      ],
+      "type": "string"
+    },
+    "SnapshotValidation": {
+      "properties": {
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/ValidationIssue"
+          },
+          "type": "array"
+        },
+        "valid": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "valid",
+        "issues"
+      ],
+      "type": "object"
+    },
+    "ValidationIssue": {
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object"
+    },
+    "WatchScope": {
+      "properties": {
+        "package": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        },
+        "watch": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "package",
+        "root",
+        "watch"
+      ],
+      "type": "object"
+    },
+    "WorkspaceEventKind": {
+      "enum": [
+        "workspaceUpdated",
+        "packageAdded",
+        "packageRemoved",
+        "topologyChanged"
+      ],
+      "type": "string"
+    },
+    "WorkspaceNode": {
+      "properties": {
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/NodeKind"
+        },
+        "pathIdentity": {
+          "$ref": "#/$defs/PathIdentity"
+        },
+        "root": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/DiscoverySource"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "root",
+        "pathIdentity",
+        "source",
+        "confidence"
+      ],
+      "type": "object"
+    },
+    "WorkspaceSnapshot": {
+      "description": "Immutable workspace snapshot — system contract / sole business truth.",
+      "properties": {
+        "filesystem": {
+          "$ref": "#/$defs/FilesystemSection"
+        },
+        "identity": {
+          "$ref": "#/$defs/IdentitySection"
+        },
+        "model": {
+          "$ref": "#/$defs/ModelSection"
+        },
+        "planning": {
+          "$ref": "#/$defs/PlanningSection"
+        }
+      },
+      "required": [
+        "identity",
+        "model",
+        "filesystem",
+        "planning"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/teamdoticca/argos/contract/argos.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Generated from the argos-core types (schemaVersion 1). Do not edit by hand.",
+  "title": "Argos contract"
+}

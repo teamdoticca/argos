@@ -33,6 +33,14 @@ On Linux, or from a WSL shell with Docker Engine:
 
 The Windows script locates a complete MSVC installation rather than trusting the newest Visual Studio directory. The Docker check mounts sources read-only and stores Cargo output in dedicated Docker volumes; it verifies Linux, not Windows or macOS. Without a Windows `docker` CLI, `-Docker` runs `scripts/verify-linux.sh` through WSL. It downloads the pinned Rust image on first use. It never installs or repairs Visual Studio with administrator privileges.
 
+The contract files `contract/argos.schema.json` and `bindings/npm/types.d.ts` are generated from the Rust types; `cargo test` fails when they are stale. After changing a contract type, regenerate both and commit them:
+
+```powershell
+$env:ARGOS_UPDATE_CONTRACT = '1'; cargo test -p argos-contract; Remove-Item Env:ARGOS_UPDATE_CONTRACT
+```
+
+Keep the .NET records in `bindings/nuget/Argos/Contract.cs` in step with the schema; the NuGet smoke round-trips a real snapshot through them. `npm run typecheck` (in `bindings/npm`) compiles the public TypeScript declarations.
+
 On a configured Unix host, the equivalent Rust checks are:
 
 ```sh

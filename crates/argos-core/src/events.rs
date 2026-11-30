@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum FileEventKind {
     FileCreated,
@@ -11,6 +12,7 @@ pub enum FileEventKind {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum WorkspaceEventKind {
     WorkspaceUpdated,
@@ -20,7 +22,12 @@ pub enum WorkspaceEventKind {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "stream", rename_all = "camelCase")]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
+#[serde(
+    tag = "stream",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum DomainEvent {
     File {
         kind: FileEventKind,

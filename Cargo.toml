@@ -8,6 +8,7 @@ members = [
   "crates/argos-backend-macos",
   "crates/argos-ffi",
   "crates/argos-napi",
+  "crates/argos-contract",
   "benches",
 ]
 default-members = ["crates/argos-core", "crates/argos-ffi"]

@@ -5,13 +5,18 @@
 ## Usage
 
 ```csharp
-var workspace = await ArgosWorkspace.OpenAsync(repoPath);
-var snapshot = workspace.CurrentSnapshot;
-await foreach (var change in workspace.WatchAsync())
+await using var workspace = await ArgosWorkspace.OpenAsync(repoPath);
+WorkspaceSnapshot snapshot = workspace.CurrentSnapshot;
+Console.WriteLine($"{snapshot.Identity.State}: {snapshot.Model.Nodes.Count} nodes");
+await foreach (var change in workspace.WatchAsync(ct))
 {
-    var affected = workspace.GetAffectedScopes(change);
+    if (change is FileEvent { Kind: FileEventKind.ScopeRescan })
+        snapshot = workspace.CurrentSnapshot; // reconcile
+    var affected = workspace.GetAffectedScopes(change); // scope node IDs
 }
 ```
+
+Members return typed records (`WorkspaceSnapshot`, `DomainEvent`, `ExplainPathResult`, `ExplainScopeResult`, `PlatformInfo`, `SnapshotValidation`, …) that mirror [`contract/argos.schema.json`](../../contract/argos.schema.json). Use `CurrentSnapshotJson` / `RebuildSnapshotJson()` for raw contract JSON and `ArgosJson.Options` to (de)serialize the records yourself. The native handle is a `SafeHandle`: calls may run concurrently, `Dispose` waits for in-flight native calls, and later calls throw `ObjectDisposedException`.
 
 Filesystem-only mode (explicit media/library roots; no software topology discovery):
 
@@ -22,8 +27,8 @@ await using var library = await ArgosWorkspace.OpenAsync(
         symlinkMode: "nofollow",
         include: new[] { "**/*.flac", "**/*.mp3" },
         exclude: new[] { "**/*.partial", "staging/**" }));
-// Inspect CurrentSnapshot → identity.mode, planning.coverage, planning.filters
-// Cancel WatchAsync with a CancellationToken, await completion, then dispose.
+// Inspect CurrentSnapshot.Identity.Mode, .Planning.Coverage and .Planning.Filters.
+// Cancel WatchAsync with a CancellationToken; disposing mid-watch ends it with ObjectDisposedException.
 ```
 
 ## Install (public)
@@ -104,6 +109,6 @@ Needs a GitHub PAT with `read:packages`.
 
 ## Versioning
 
-Stay on `0.1.x` for packaging/native rebuilds. Minor bumps when public managed/C ABI changes.
+Patch releases for packaging/native rebuilds; minor bumps when the public managed API or C ABI changes (0.2.0 introduced the typed API).
 
 Watching is always optional — Product 1 (Workspace Intelligence) works without `WatchAsync`.

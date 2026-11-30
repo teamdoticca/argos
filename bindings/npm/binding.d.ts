@@ -10,19 +10,33 @@
 export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-wasip1'
 
 export declare class Workspace {
-  static open(root: string, optionsJson?: string | undefined | null): Workspace
+  /** Open a workspace synchronously. `options` is an options object or its JSON text. */
+  static open(root: string, options?: any | undefined | null): Workspace
+  /** Open a workspace on the libuv thread pool. */
+  static openAsync(root: string, options?: any | undefined | null): Promise<unknown>
   get currentSnapshot(): any
   rebuildSnapshot(): any
+  /** Rebuild on the libuv thread pool. */
+  rebuildSnapshotAsync(): Promise<unknown>
   listNodes(): any
   listScopes(): any
   findOwner(path: string): any
   explainPath(path: string): any
+  /** Explain one scope by its node ID or root path. */
+  explainScope(scope: string): any
   health(): any
+  platformInfo(): any
   watchStart(): void
   watchStop(): void
   watchPoll(): any
+  /** Poll on the libuv thread pool so the event loop stays free. */
+  watchPollAsync(): Promise<unknown>
+  /** Scope node IDs a change event affects (never paths). */
   getAffectedScopes(event: any): Array<string>
   close(): void
 }
 
 export declare function computeDelta(oldSnapshot: any, newSnapshot: any): any
+
+/** Check a snapshot against the contract invariants. */
+export declare function validateSnapshot(snapshot: any): any

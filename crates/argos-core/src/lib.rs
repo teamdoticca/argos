@@ -17,9 +17,9 @@ mod workspace;
 
 pub use delta::{compute_delta, SnapshotDelta};
 pub use diagnostics::{
-    explain_path, explain_scope, find_owner, list_nodes, list_scopes, platform_info,
-    snapshot_validate, workspace_health, ExplainPathResult, ExplainScopeResult, HealthReport,
-    OwnerHit, PlatformInfo, SnapshotValidation, Stats, ValidationIssue,
+    affected_scopes, explain_path, explain_scope, find_owner, list_nodes, list_scopes,
+    platform_info, snapshot_validate, workspace_health, ExplainPathResult, ExplainScopeResult,
+    HealthReport, OwnerHit, PlatformInfo, SnapshotValidation, Stats, ValidationIssue,
 };
 pub use discovery::{
     discover_filesystem_root, discover_topology, is_topology_manifest, FilesystemDiscovery,

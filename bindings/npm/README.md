@@ -9,10 +9,10 @@ npm install @teamdoticca/argos
 ```js
 import { Workspace, watch } from '@teamdoticca/argos'
 
-const workspace = Workspace.open('/path/to/repo')
+const workspace = await Workspace.openAsync('/path/to/repo')
 try {
-  console.log(workspace.currentSnapshot)
-  console.log(workspace.listScopes())
+  const snapshot = workspace.currentSnapshot // typed WorkspaceSnapshot
+  console.log(snapshot.identity.state, workspace.listScopes())
   for await (const event of watch(workspace, AbortSignal.timeout(30_000))) {
     console.log(workspace.getAffectedScopes(event))
   }
@@ -24,12 +24,12 @@ try {
 Filesystem-only mode for an explicit media directory (CommonJS and ESM examples under `examples/`):
 
 ```js
-const ws = Workspace.open(mediaRoot, JSON.stringify({
+const ws = Workspace.open(mediaRoot, {
   mode: 'filesystem',
   symlinkMode: 'nofollow',
   include: ['**/*.flac'],
   exclude: ['**/*.partial'],
-}))
+})
 console.log(ws.currentSnapshot.planning.coverage)
 const ac = new AbortController()
 try {
@@ -41,7 +41,9 @@ try {
 }
 ```
 
-Run the workspace example as an ES module. Stop the watcher before closing the workspace. Use one iterator per workspace and serialize operations.
+Run the workspace example as an ES module. Stop the watcher before closing the workspace and use one iterator per workspace.
+
+Types for every result and event (`WorkspaceSnapshot`, `DomainEvent`, `ExplainPathResult`, …) ship in `types.d.ts`, generated from the Rust contract; the matching JSON Schema is [`contract/argos.schema.json`](https://github.com/teamdoticca/argos/blob/master/contract/argos.schema.json). `openAsync`, `rebuildSnapshotAsync` and `watchPollAsync` run on the libuv thread pool; `watch()` uses `watchPollAsync`, so it does not block the event loop. Also available: `explainScope`, `platformInfo`, `validateSnapshot` and `computeDelta`.
 
 Shipped addons: Windows x64, Linux x64 glibc, macOS ARM64. Use maintained Node.js 22 or 24. Older versions allowed by the manifest are not maintained support targets. Alpine/musl and other architectures are not included.
 

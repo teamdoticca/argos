@@ -3,6 +3,7 @@ use crate::ArgosError;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotDelta {
     pub added_nodes: Vec<String>,

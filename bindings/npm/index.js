@@ -2,28 +2,28 @@
 
 const native = require('./binding.js')
 
-const { Workspace, computeDelta } = native
+const { Workspace, computeDelta, validateSnapshot } = native
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 /**
- * AsyncIterable watch helper (poll loop). Abort via AbortSignal.
+ * Async iterator over watch events. Each poll runs on the libuv thread pool, so the
+ * event loop stays free. Abort via AbortSignal; the watch stops when iteration ends.
  * @param {InstanceType<typeof Workspace>} workspace
  * @param {AbortSignal} [signal]
+ * @param {number} [intervalMs]
  */
-async function* watch(workspace, signal) {
+async function* watch(workspace, signal, intervalMs = 50) {
   workspace.watchStart()
   try {
     while (!signal?.aborted) {
-      const events = workspace.watchPoll()
-      if (Array.isArray(events)) {
-        for (const ev of events) {
-          yield ev
-        }
+      const events = await workspace.watchPollAsync()
+      for (const ev of events) {
+        yield ev
       }
-      await delay(50)
+      await delay(intervalMs)
     }
   } finally {
     workspace.watchStop()
@@ -33,5 +33,6 @@ async function* watch(workspace, signal) {
 module.exports = {
   Workspace,
   computeDelta,
+  validateSnapshot,
   watch,
 }

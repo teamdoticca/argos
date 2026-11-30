@@ -8,12 +8,13 @@
 //! alias inputs. Initialize output slots to null; read them only on success.
 //! Free successful string outputs exactly once with `argos_string_free`.
 //! Workspace handles must originate from this library and remain live for the
-//! call. Serialize all operations on a handle, including watch and disposal.
+//! call. Calls on one handle may run concurrently from several threads, but
+//! `argos_workspace_free` must not overlap any other call on that handle.
 //! Error text is thread-local; retrieve it on the thread that observed failure.
 
 use argos_backend::{WatchBackend, WatchSession};
 use argos_core::{
-    compute_delta, explain_path, explain_scope, find_owner, list_nodes, list_scopes,
+    affected_scopes, compute_delta, explain_scope, find_owner, list_nodes, list_scopes,
     snapshot_validate, workspace_health, DomainEvent, OpenOptions, Workspace, WorkspaceSnapshot,
 };
 use parking_lot::Mutex;
@@ -102,37 +103,18 @@ pub unsafe extern "C" fn argos_workspace_open(
                 return -1;
             }
         };
-        let mut options = OpenOptions::default();
-        if !options_json.is_null() {
-            let raw = CStr::from_ptr(options_json).to_string_lossy();
-            if !raw.is_empty() {
-                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
-                    if let Some(m) = v.get("mode").and_then(|x| x.as_str()) {
-                        options.mode = Some(m.to_string());
-                    }
-                    if let Some(m) = v.get("symlinkMode").and_then(|x| x.as_str()) {
-                        options.symlink_mode = Some(m.to_string());
-                    }
-                    if let Some(arr) = v.get("include").and_then(|x| x.as_array()) {
-                        options.include = Some(
-                            arr.iter()
-                                .filter_map(|x| x.as_str().map(|s| s.to_string()))
-                                .collect(),
-                        );
-                    }
-                    if let Some(arr) = v.get("exclude").and_then(|x| x.as_array()) {
-                        options.exclude = Some(
-                            arr.iter()
-                                .filter_map(|x| x.as_str().map(|s| s.to_string()))
-                                .collect(),
-                        );
-                    }
-                    if let Some(n) = v.get("eventBufferCapacity").and_then(|x| x.as_u64()) {
-                        options.event_buffer_capacity = Some(n as usize);
-                    }
-                }
+        let raw = if options_json.is_null() {
+            String::new()
+        } else {
+            CStr::from_ptr(options_json).to_string_lossy().into_owned()
+        };
+        let options = match OpenOptions::from_json(&raw) {
+            Ok(o) => o,
+            Err(e) => {
+                set_last_error(&e.to_string());
+                return -1;
             }
-        }
+        };
         match Workspace::open(&path, options) {
             Ok(ws) => {
                 let handle = Box::new(WorkspaceHandle {
@@ -305,14 +287,7 @@ pub unsafe extern "C" fn argos_explain_path(
                 return -1;
             }
         };
-        let snap = handle.workspace.current_snapshot();
-        let ignored = handle.workspace.ignore().is_ignored(&p);
-        let rule = handle
-            .workspace
-            .ignore()
-            .explain(&p)
-            .map(|r| (r.pattern.clone(), r.source.clone()));
-        let result = explain_path(&snap, &p, ignored, rule);
+        let result = handle.workspace.explain_path(&p);
         match serde_json::to_string(&result) {
             Ok(j) => write_string(out_json, &j),
             Err(e) => {
@@ -709,27 +684,7 @@ pub unsafe extern "C" fn argos_get_affected_scopes(
             }
         };
         let snap = handle.workspace.current_snapshot();
-        let mut affected = Vec::new();
-        match &event {
-            DomainEvent::File {
-                path, scope, node, ..
-            } => {
-                if let Some(s) = scope {
-                    affected.push(s.clone());
-                } else if let Some(n) = node {
-                    affected.push(n.clone());
-                } else if let Some(o) = find_owner(&snap, PathBuf::from(path).as_path()) {
-                    affected.push(o.node_id);
-                }
-            }
-            DomainEvent::Workspace { node, .. } => {
-                if let Some(n) = node {
-                    affected.push(n.clone());
-                } else {
-                    affected.extend(snap.planning.scopes.iter().map(|s| s.package.clone()));
-                }
-            }
-        }
+        let affected = affected_scopes(&snap, &event);
         match serde_json::to_string(&affected) {
             Ok(j) => write_string(out_json, &j),
             Err(e) => {
@@ -755,6 +710,20 @@ mod tests {
         assert_eq!(last_error(), "panic: boom");
         assert_eq!(ffi_guard(|| 0), 0);
         ffi_guard_void(|| panic!("ignored"));
+    }
+
+    #[test]
+    fn malformed_open_options_fail_open() {
+        let dir = std::env::temp_dir();
+        let root = CString::new(dir.to_string_lossy().as_bytes()).unwrap();
+        for bad in ["{invalid", r#"{"mode":1}"#, r#"{"include":"x"}"#] {
+            let opts = CString::new(bad).unwrap();
+            let mut out: *mut c_void = std::ptr::null_mut();
+            let code = unsafe { argos_workspace_open(root.as_ptr(), opts.as_ptr(), &mut out) };
+            assert_eq!(code, -1, "{bad}");
+            assert!(out.is_null());
+            assert!(last_error().starts_with("parse error"), "{}", last_error());
+        }
     }
 
     #[test]

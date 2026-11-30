@@ -18,7 +18,11 @@ pub const DEFAULT_FILESYSTEM_EVENT_BUFFER: usize = 8192;
 /// Upper bound for `OpenOptions.event_buffer_capacity` (the bounded queue preallocates).
 pub const MAX_EVENT_BUFFER: usize = 262_144;
 
-#[derive(Debug, Clone, Default)]
+/// Options for [`Workspace::open`]. Bindings accept the same fields as camelCase JSON.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
+#[cfg_attr(feature = "contract", ts(optional_fields))]
+#[serde(rename_all = "camelCase", default)]
 pub struct OpenOptions {
     /// `"workspace"` (default) or `"filesystem"`.
     pub mode: Option<String>,
@@ -26,6 +30,17 @@ pub struct OpenOptions {
     pub include: Option<Vec<String>>,
     pub exclude: Option<Vec<String>>,
     pub event_buffer_capacity: Option<usize>,
+}
+
+impl OpenOptions {
+    /// Parse binding options JSON. Empty input means defaults; invalid JSON or a field
+    /// of the wrong type is an error (unknown fields are ignored).
+    pub fn from_json(raw: &str) -> Result<Self> {
+        if raw.trim().is_empty() {
+            return Ok(Self::default());
+        }
+        serde_json::from_str(raw).map_err(|e| ArgosError::Parse(format!("open options: {e}")))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -261,6 +276,31 @@ impl Workspace {
         let arc = Arc::new(snap);
         *self.snapshot.write() = arc.clone();
         Ok(arc)
+    }
+
+    /// Explain how the current snapshot treats `path`. Workspace mode reports the ignore rule
+    /// and its source; filesystem mode applies the include/exclude filters.
+    pub fn explain_path(&self, path: &Path) -> crate::diagnostics::ExplainPathResult {
+        let snap = self.current_snapshot();
+        if self.mode == DiscoveryMode::Filesystem {
+            let absolute = crate::path_identity::canonicalize_lossy(path);
+            let ignored = match absolute.strip_prefix(&self.root) {
+                Ok(rel) => {
+                    !absolute.is_dir()
+                        && !self
+                            .path_filter
+                            .file_matches(&PathFilter::normalize_rel(rel))
+                }
+                Err(_) => false,
+            };
+            return crate::diagnostics::explain_path(&snap, path, ignored, None);
+        }
+        let ignore = self.ignore();
+        let ignored = ignore.is_ignored(path);
+        let rule = ignore
+            .explain(path)
+            .map(|r| (r.pattern.clone(), r.source.clone()));
+        crate::diagnostics::explain_path(&snap, path, ignored, rule)
     }
 
     /// Whether a path should emit a watch event: workspace mode drops paths the ignore
