@@ -4,7 +4,7 @@
 
 ## 0.2.0 (in preparation)
 
-Collects the m28–m31 work in one minor release. 0.1.12 was prepared but never published; the next public version is 0.2.0. m30 and m31 entries, including breaking changes and migration notes, are added before publication.
+Collects the m28–m31 work in one minor release. 0.1.12 was prepared but never published; the next public version is 0.2.0. Breaking changes are listed under migration notes.
 
 - Evaluate ignore rules relative to the workspace root: an ancestor directory named like a hard default (`build`, `dist`, `target`, `vendor`, `.cache`, …) no longer marks the whole workspace as ignored or drops source scopes.
 - Use real gitignore semantics for `.gitignore`, `.ignore` and `.cursorignore` (anchoring, negation, directory-only patterns, ignored-directory contents); nested `.gitignore` files apply relative to their own directory and the nested scan skips hard-default directories.
@@ -25,6 +25,12 @@ Collects the m28–m31 work in one minor release. 0.1.12 was prepared but never 
 - Walk the workspace tree once for all walking providers.
 - Use one topology-manifest definition (`is_topology_manifest`) for watch hints, covering every provider; manifest changes emit `topologyChanged` and keep their file event. Linux and macOS backends now also watch root manifests and ignore files, like Windows.
 - Detect case sensitivity without writing probe files into the opened root.
+- Publish the contract as JSON Schema (`contract/argos.schema.json`) and TypeScript declarations (`types.d.ts` in the npm package), both generated from the Rust types; CI fails when either is stale.
+- Serialize file-event rename hints as `fromPath` / `toPath`, as documented (they were emitted as `from_path` / `to_path`).
+- Share open-options parsing, `explainPath` and `getAffectedScopes` between the C ABI and the Node binding; filesystem-mode `explainPath` applies include/exclude filters and workspace-mode `explainPath` reports `ignoreRule` / `ignoreSource` in both.
+- Reject malformed or mistyped open-options JSON in both bindings (the C ABI ignored it).
+- Node: typed `index.d.ts`; `Workspace.open` accepts an options object or JSON text; new `openAsync`, `rebuildSnapshotAsync`, `watchPollAsync`, `explainScope`, `platformInfo` and `validateSnapshot`; `watch()` polls off the event loop; panics become JS errors.
+- .NET: typed records for snapshots, events and diagnostics (`ArgosJson.Options` for custom serialization); new `ExplainScope`, `PlatformInfo`, `ValidateSnapshot` and `RebuildSnapshotAsync`; the native handle is a `SafeHandle`, so disposing during `WatchAsync` or another call is memory-safe; `OpenAsync` runs on the thread pool.
 
 ### Migration notes
 
@@ -32,6 +38,11 @@ Collects the m28–m31 work in one minor release. 0.1.12 was prepared but never 
 - **Workspace globs:** `packages/*` (and other globs) no longer turn folders without a package manifest into nodes. Exact paths in workspace lists are unchanged.
 - **Manifest events:** a topology-manifest change now yields both `topologyChanged` and the file event (previously only `topologyChanged`).
 - **Malformed manifests:** `Open` no longer throws for a broken root manifest; check `identity.state == "degraded"` and `planning.coverage.notes` for `manifest-error:` entries.
+- **Rename hints:** read `fromPath` / `toPath` instead of `from_path` / `to_path` on file events.
+- **`getAffectedScopes`:** always returns scope node IDs. A file event whose `scope` was set used to return that scope's root path.
+- **Open options:** invalid options JSON (or a field of the wrong type) now fails `Open` in the C ABI and .NET instead of being ignored.
+- **.NET API:** members return typed records instead of JSON strings: `CurrentSnapshot` → `WorkspaceSnapshot` (raw JSON: `CurrentSnapshotJson`), `RebuildSnapshot()` → `WorkspaceSnapshot` (raw: `RebuildSnapshotJson()`), `ExplainPath` → `ExplainPathResult`, `FindOwner` → `OwnerHit?`, `ListScopes` → `IReadOnlyList<WatchScope>`, `ListNodes` → `IReadOnlyList<WorkspaceNode>`, `Health` → `HealthReport`, `ComputeDelta` → `SnapshotDelta`, `WatchAsync` → `IAsyncEnumerable<DomainEvent>` (`FileEvent` / `WorkspaceEvent`). `GetAffectedScopes` accepts a `DomainEvent` or JSON text. Calls after `Dispose` throw `ObjectDisposedException`; disposing during `WatchAsync` ends the enumeration with `ObjectDisposedException`.
+- **Node API:** runtime shapes are unchanged; TypeScript users get concrete types instead of `any` / `object`, which can surface new compile errors. `watch()` yields `DomainEvent` values and awaits `watchPollAsync()`.
 
 ## 0.1.11
 

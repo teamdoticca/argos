@@ -55,6 +55,7 @@ jobs:
         run: |
           npm ci
           npm audit --audit-level=high
+          npm run typecheck
           npm pack --dry-run --json --silent > /tmp/argos-pack.json
           node check-package.mjs /tmp/argos-pack.json
       - name: NuGet license and version consistency

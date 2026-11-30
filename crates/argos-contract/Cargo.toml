@@ -1,0 +1,13 @@
+[package]
+name = "argos-contract"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Generates the Argos JSON Schema and TypeScript declarations from the Rust contract types"
+
+[dependencies]
+argos-core = { workspace = true, features = ["contract"] }
+schemars = "1.2.3"
+ts-rs = "12.0.1"
+serde_json = { workspace = true }

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Argos;
 
 static int Fail(string message)
@@ -28,37 +29,76 @@ static async Task<int> RunOpenSmokeAsync(string root)
     Console.WriteLine($"SMOKE OpenAsync({root})");
 
     await using var workspace = await ArgosWorkspace.OpenAsync(root);
-    var snapshotJson = workspace.CurrentSnapshot;
-    if (string.IsNullOrWhiteSpace(snapshotJson))
+    var snapshot = workspace.CurrentSnapshot;
+    if (snapshot.Identity.State != SnapshotState.Ready)
     {
-        return Fail("CurrentSnapshot empty");
+        return Fail($"unexpected state {snapshot.Identity.State}");
     }
 
-    using var doc = JsonDocument.Parse(snapshotJson);
-    var rootEl = doc.RootElement;
-    foreach (var section in new[] { "identity", "model", "filesystem", "planning" })
+    // The typed records must carry every contract field: re-serializing equals the native JSON.
+    var raw = JsonNode.Parse(workspace.CurrentSnapshotJson);
+    var roundTrip = JsonNode.Parse(JsonSerializer.Serialize(snapshot, ArgosJson.Options));
+    if (!JsonNode.DeepEquals(raw, roundTrip))
     {
-        if (!rootEl.TryGetProperty(section, out _))
-        {
-            return Fail($"snapshot missing section '{section}'");
-        }
+        return Fail("WorkspaceSnapshot record does not round-trip the native JSON");
     }
 
-    var scopesJson = workspace.ListScopes();
-    using var scopesDoc = JsonDocument.Parse(scopesJson);
-    if (scopesDoc.RootElement.ValueKind != JsonValueKind.Array || scopesDoc.RootElement.GetArrayLength() == 0)
-    {
-        return Fail("ListScopes returned empty array");
-    }
+    var scopes = workspace.ListScopes();
+    var nodes = workspace.ListNodes();
+    if (scopes.Count == 0) return Fail("ListScopes returned empty list");
+    if (nodes.Count == 0) return Fail("ListNodes returned empty list");
 
-    var nodesJson = workspace.ListNodes();
-    using var nodesDoc = JsonDocument.Parse(nodesJson);
-    if (nodesDoc.RootElement.ValueKind != JsonValueKind.Array || nodesDoc.RootElement.GetArrayLength() == 0)
-    {
-        return Fail("ListNodes returned empty array");
-    }
+    if (!ArgosWorkspace.ValidateSnapshot(snapshot).Valid) return Fail("ValidateSnapshot reported invalid");
 
-    Console.WriteLine($"SMOKE OK scopes={scopesDoc.RootElement.GetArrayLength()} nodes={nodesDoc.RootElement.GetArrayLength()}");
+    var rebuilt = await workspace.RebuildSnapshotAsync();
+    var delta = ArgosWorkspace.ComputeDelta(snapshot, rebuilt);
+    if (delta.ContentChanged || delta.AddedNodes.Count != 0) return Fail("rebuild without change produced a delta");
+
+    var scope = workspace.ExplainScope(scopes[0].Package);
+    if (!scope.Included.SequenceEqual(scopes[0].Watch)) return Fail("ExplainScope(id) mismatch");
+    if (!workspace.ExplainScope(scopes[0].Root).Included.SequenceEqual(scope.Included))
+        return Fail("ExplainScope(root) mismatch");
+
+    var info = workspace.PlatformInfo();
+    if (string.IsNullOrEmpty(info.Os)) return Fail("PlatformInfo.Os empty");
+
+    var ignored = workspace.ExplainPath(Path.Combine(root, "node_modules", "x", "index.js"));
+    if (!ignored.Ignored || ignored.IgnoreRule is null || ignored.IgnoreSource is null)
+        return Fail("ExplainPath did not report the ignore rule");
+
+    if (workspace.FindOwner(nodes[0].Root)?.NodeId != nodes[0].Id) return Fail("FindOwner mismatch");
+    if (workspace.Health().Status.Length == 0) return Fail("Health status empty");
+
+    var fileEvent = new FileEvent
+    {
+        Kind = FileEventKind.FileModified,
+        Path = Path.Combine(scopes[0].Root, "x.ts"),
+        Scope = scopes[0].Root,
+    };
+    var affected = workspace.GetAffectedScopes(fileEvent);
+    if (affected.Count != 1 || affected[0] != scopes[0].Package)
+        return Fail($"GetAffectedScopes returned [{string.Join(",", affected)}], expected scope id");
+    var all = workspace.GetAffectedScopes(new WorkspaceEvent { Kind = WorkspaceEventKind.TopologyChanged });
+    if (!all.SequenceEqual(scopes.Select(s => s.Package).Distinct())) return Fail("workspace event must affect every scope");
+
+    try
+    {
+        ArgosWorkspace.Open(root, "{invalid");
+        return Fail("malformed options JSON must fail Open");
+    }
+    catch (ArgosException ex) when (ex.Message.StartsWith("parse error", StringComparison.Ordinal)) { }
+
+    var disposed = await ArgosWorkspace.OpenAsync(root);
+    disposed.Dispose();
+    disposed.Dispose();
+    try
+    {
+        _ = disposed.CurrentSnapshot;
+        return Fail("calls after Dispose must throw");
+    }
+    catch (ObjectDisposedException) { }
+
+    Console.WriteLine($"SMOKE OK scopes={scopes.Count} nodes={nodes.Count}");
     return 0;
 }
 
@@ -94,11 +134,9 @@ static async Task<int> RunWatchSmokeAsync()
             """{"name":"argos-smoke","private":true}""");
 
         await using var workspace = await ArgosWorkspace.OpenAsync(tmp);
-        var scopesJson = workspace.ListScopes();
-        using var scopesDoc = JsonDocument.Parse(scopesJson);
-        if (scopesDoc.RootElement.ValueKind != JsonValueKind.Array || scopesDoc.RootElement.GetArrayLength() == 0)
+        if (workspace.ListScopes().Count == 0)
         {
-            return Fail("ListScopes returned empty array in watch smoke");
+            return Fail("ListScopes returned empty list in watch smoke");
         }
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
@@ -131,6 +169,21 @@ static async Task<int> RunWatchSmokeAsync()
             return Fail("WatchAsync produced no event after file change (timeout)");
         }
 
+        // Disposing while a watch runs is safe: the enumerator ends with ObjectDisposedException.
+        var other = await ArgosWorkspace.OpenAsync(tmp);
+        var running = Task.Run(async () =>
+        {
+            await foreach (var _ in other.WatchAsync(CancellationToken.None)) { }
+        });
+        await Task.Delay(200);
+        other.Dispose();
+        try
+        {
+            await running.WaitAsync(TimeSpan.FromSeconds(10));
+            return Fail("WatchAsync kept running after Dispose");
+        }
+        catch (ObjectDisposedException) { }
+
         Console.WriteLine("SMOKE WATCH OK");
         return 0;
     }
@@ -158,19 +211,22 @@ static async Task<int> RunFilesystemSmokeAsync()
         await using var workspace = await ArgosWorkspace.OpenAsync(
             tmp,
             OpenOptions.Filesystem(exclude: new[] { "**/*.partial" }));
-        using var doc = JsonDocument.Parse(workspace.CurrentSnapshot);
-        if (doc.RootElement.GetProperty("identity").GetProperty("mode").GetString() != "filesystem")
+        var snapshot = workspace.CurrentSnapshot;
+        if (snapshot.Identity.Mode != "filesystem")
         {
             return Fail("identity.mode != filesystem");
         }
-        if (!doc.RootElement.GetProperty("planning").GetProperty("coverage").GetProperty("requiresReconciliation").GetBoolean())
+        if (!snapshot.Planning.Coverage.RequiresReconciliation)
         {
             return Fail("filesystem open must require reconciliation (startup-gap)");
         }
-        using var scopes = JsonDocument.Parse(workspace.ListScopes());
-        if (scopes.RootElement.GetArrayLength() != 1)
+        if (workspace.ListScopes().Count != 1)
         {
             return Fail("expected single filesystem-root scope");
+        }
+        if (!workspace.ExplainPath(Path.Combine(tmp, "Artist", "a.partial")).Ignored)
+        {
+            return Fail("filesystem ExplainPath must apply the exclude filter");
         }
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));

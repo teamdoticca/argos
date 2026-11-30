@@ -10,7 +10,7 @@ import { existsSync } from 'fs'
 import assert from 'node:assert/strict'
 
 const require = createRequire(import.meta.url)
-const { Workspace, computeDelta } = require('./index.js')
+const { Workspace, computeDelta, validateSnapshot } = require('./index.js')
 
 const here = dirname(fileURLToPath(import.meta.url))
 const defaultFixture = resolve(here, '../../fixtures/small-pnpm')
@@ -51,7 +51,41 @@ try {
   })
   assert.deepEqual(ws.getAffectedScopes({ stream: 'workspace', kind: 'topologyChanged' }), scopes.map(scope => scope.package))
   assert.throws(() => ws.watchPoll(), /watch not started/)
-  assert.throws(() => Workspace.open(root, '{invalid'), /./)
+  assert.throws(() => Workspace.open(root, '{invalid'), /parse error/)
+  assert.throws(() => Workspace.open(root, { include: 'not-a-list' }), /parse error/)
+
+  // Parity with the C# binding (m31).
+  assert.equal(validateSnapshot(snap).valid, true)
+  const scope = ws.explainScope(scopes[0].package)
+  assert.deepEqual(scope.included, scopes[0].watch)
+  assert.deepEqual(ws.explainScope(scopes[0].root), scope)
+  const info = ws.platformInfo()
+  assert.equal(typeof info.os, 'string')
+  assert.equal(typeof info.caseSensitive, 'boolean')
+  const explained = ws.explainPath(join(root, 'node_modules', 'x', 'index.js'))
+  assert.equal(explained.ignored, true)
+  assert.equal(typeof explained.ignoreRule, 'string')
+  assert.equal(typeof explained.ignoreSource, 'string')
+
+  // Affected scopes are node IDs, also when the event names its scope by root path.
+  const fileEvent = {
+    stream: 'file', kind: 'fileModified', path: join(scopes[0].root, 'x.ts'),
+    node: null, scope: scopes[0].root,
+  }
+  assert.deepEqual(ws.getAffectedScopes(fileEvent), [scopes[0].package])
+
+  // Async variants resolve off the event loop.
+  const opened = await Workspace.openAsync(root, { mode: 'workspace' })
+  try {
+    assert.ok(opened instanceof Workspace)
+    assert.equal(opened.currentSnapshot.identity.root, snap.identity.root)
+    const rebuiltAsync = await opened.rebuildSnapshotAsync()
+    assert.ok(rebuiltAsync.identity.snapshotVersion > opened.currentSnapshot.identity.snapshotVersion - 1)
+    await assert.rejects(opened.watchPollAsync(), /watch not started/)
+    await assert.rejects(Workspace.openAsync(join(root, 'missing-root')), /./)
+  } finally {
+    opened.close()
+  }
 } finally {
   ws.close()
 }

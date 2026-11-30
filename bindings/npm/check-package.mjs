@@ -8,10 +8,10 @@ const manifest = JSON.parse(readFileSync(new URL('package.json', import.meta.url
 assert.equal(packed.name, manifest.name)
 assert.equal(packed.version, manifest.version)
 const paths = new Set(packed.files.map(file => file.path))
-for (const path of ['LICENSE', 'README.md', 'package.json', 'index.js', 'index.d.ts', 'binding.js', 'binding.d.ts']) {
+for (const path of ['LICENSE', 'README.md', 'package.json', 'index.js', 'index.d.ts', 'types.d.ts', 'binding.js', 'binding.d.ts']) {
   assert(paths.has(path), `Missing package file: ${path}`)
 }
 for (const path of paths) {
-  assert(/^(LICENSE|README\.md|package\.json|index\.(js|d\.ts)|binding\.(js|d\.ts)|argos\.[a-z0-9-]+\.node)$/.test(path), `Unexpected package file: ${path}`)
+  assert(/^(LICENSE|README\.md|package\.json|index\.(js|d\.ts)|types\.d\.ts|binding\.(js|d\.ts)|argos\.[a-z0-9-]+\.node)$/.test(path), `Unexpected package file: ${path}`)
 }
 console.log('Package metadata and contents verified')

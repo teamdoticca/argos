@@ -58,20 +58,19 @@ dotnet publish -r win-x64
 ```
 
 ```csharp
-using System.Text.Json;
 using Argos;
 
 var root = @"Z:\path\to\your\repo";
 await using var ws = await ArgosWorkspace.OpenAsync(root);
 
-using var snap = JsonDocument.Parse(ws.CurrentSnapshot);
-// expected: identity.state == "ready"
-var scopesJson = ws.ListScopes();
-// expected: length > 0 on a real multi-package repo
+WorkspaceSnapshot snap = ws.CurrentSnapshot;
+// expected: snap.Identity.State == SnapshotState.Ready
+var scopes = ws.ListScopes();
+// expected: scopes.Count > 0 on a real multi-package repo
 
-await foreach (var changeJson in ws.WatchAsync())
+await foreach (var change in ws.WatchAsync(ct))
 {
-    var affected = ws.GetAffectedScopes(changeJson);
+    var affected = ws.GetAffectedScopes(change); // scope node IDs
     // refresh from ws.CurrentSnapshot when needed
 }
 ```
@@ -91,8 +90,8 @@ npm install @teamdoticca/argos
 ```ts
 import { Workspace, watch } from '@teamdoticca/argos'
 
-const ws = Workspace.open('/path/to/repo')
-const snap = ws.currentSnapshot
+const ws = await Workspace.openAsync('/path/to/repo')
+const snap = ws.currentSnapshot // WorkspaceSnapshot (types.d.ts)
 // expected: snap.identity.state === 'ready'
 const scopes = ws.listScopes()
 // expected: scopes.length > 0 on a real multi-package repo

@@ -1,169 +1,170 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Text;
-using System.Text.Json;
 
 namespace Argos;
 
+/// <summary>
+/// A workspace opened at a repository root. Members return typed records from
+/// <see cref="ArgosJson"/>; snapshots are immutable values.
+/// </summary>
+/// <remarks>
+/// The native handle is a <see cref="SafeHandle"/>: calls may run concurrently, and
+/// <see cref="Dispose"/> waits for in-flight native calls before freeing. Calls after
+/// disposal throw <see cref="ObjectDisposedException"/>.
+/// </remarks>
 public sealed class ArgosWorkspace : IAsyncDisposable, IDisposable
 {
-    private IntPtr _handle;
-    private bool _disposed;
+    private readonly WorkspaceSafeHandle _handle;
 
-    private ArgosWorkspace(IntPtr handle) => _handle = handle;
+    private ArgosWorkspace(WorkspaceSafeHandle handle) => _handle = handle;
 
-    public static Task<ArgosWorkspace> OpenAsync(string root, string? optionsJson = null, CancellationToken ct = default)
+    /// <summary>Open on the thread pool. Pass null options for workspace mode.</summary>
+    public static Task<ArgosWorkspace> OpenAsync(string root, OpenOptions? options = null, CancellationToken ct = default) =>
+        Task.Run(() => Open(root, options), ct);
+
+    /// <summary>Open on the thread pool with raw options JSON.</summary>
+    public static Task<ArgosWorkspace> OpenAsync(string root, string? optionsJson, CancellationToken ct = default) =>
+        Task.Run(() => Open(root, optionsJson), ct);
+
+    public static ArgosWorkspace Open(string root, OpenOptions? options = null) =>
+        Open(root, options?.ToJson());
+
+    /// <summary>Open with raw options JSON. Malformed JSON throws <see cref="ArgosException"/>.</summary>
+    public static ArgosWorkspace Open(string root, string? optionsJson)
     {
-        ct.ThrowIfCancellationRequested();
-        return Task.FromResult(Open(root, optionsJson));
-    }
-
-    /// <summary>
-    /// Open with typed options. Filesystem mode uses <see cref="OpenOptions.Filesystem"/>.
-    /// Pass null for default workspace mode.
-    /// </summary>
-    public static Task<ArgosWorkspace> OpenAsync(string root, OpenOptions? options, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        return Task.FromResult(Open(root, options));
-    }
-
-    public static ArgosWorkspace Open(string root, string? optionsJson = null)
-    {
-        var opts = string.IsNullOrEmpty(optionsJson) ? "{}" : optionsJson;
-        var rc = Native.argos_workspace_open(root, opts, out var handle);
-        if (rc != 0 || handle == IntPtr.Zero)
-            throw new ArgosException(Native.LastError());
+        ArgumentNullException.ThrowIfNull(root);
+        var rc = Native.argos_workspace_open(root, string.IsNullOrEmpty(optionsJson) ? "{}" : optionsJson, out var handle);
+        if (rc != 0 || handle.IsInvalid)
+        {
+            var error = Native.LastError();
+            handle.Dispose();
+            throw new ArgosException(error);
+        }
         return new ArgosWorkspace(handle);
     }
 
-    public static ArgosWorkspace Open(string root, OpenOptions? options) =>
-        Open(root, options?.ToJson());
+    /// <summary>The latest immutable snapshot.</summary>
+    public WorkspaceSnapshot CurrentSnapshot => ArgosJson.Deserialize<WorkspaceSnapshot>(CurrentSnapshotJson);
 
-    /// <summary>Pointer to the latest immutable WorkspaceSnapshot JSON.</summary>
-    public string CurrentSnapshot
-    {
-        get
-        {
-            EnsureAlive();
-            var rc = Native.argos_workspace_current_snapshot(_handle, out var ptr);
-            if (rc != 0) throw new ArgosException(Native.LastError());
-            return Native.TakeString(ptr);
-        }
-    }
+    /// <summary>The latest snapshot as contract JSON.</summary>
+    public string CurrentSnapshotJson => Call(Native.argos_workspace_current_snapshot);
 
-    public string RebuildSnapshot()
-    {
-        EnsureAlive();
-        var rc = Native.argos_workspace_rebuild_snapshot(_handle, out var ptr);
-        if (rc != 0) throw new ArgosException(Native.LastError());
-        return Native.TakeString(ptr);
-    }
+    public WorkspaceSnapshot RebuildSnapshot() => ArgosJson.Deserialize<WorkspaceSnapshot>(RebuildSnapshotJson());
 
-    public string ExplainPath(string path)
-    {
-        EnsureAlive();
-        var rc = Native.argos_explain_path(_handle, path, out var ptr);
-        if (rc != 0) throw new ArgosException(Native.LastError());
-        return Native.TakeString(ptr);
-    }
+    public string RebuildSnapshotJson() => Call(Native.argos_workspace_rebuild_snapshot);
 
-    public string FindOwner(string path)
-    {
-        EnsureAlive();
-        var rc = Native.argos_find_owner(_handle, path, out var ptr);
-        if (rc != 0) throw new ArgosException(Native.LastError());
-        return Native.TakeString(ptr);
-    }
+    public Task<WorkspaceSnapshot> RebuildSnapshotAsync(CancellationToken ct = default) =>
+        Task.Run(RebuildSnapshot, ct);
 
-    public string ListScopes()
-    {
-        EnsureAlive();
-        var rc = Native.argos_list_scopes(_handle, out var ptr);
-        if (rc != 0) throw new ArgosException(Native.LastError());
-        return Native.TakeString(ptr);
-    }
+    public ExplainPathResult ExplainPath(string path) =>
+        ArgosJson.Deserialize<ExplainPathResult>(Call(Native.argos_explain_path, path));
 
-    public string ListNodes()
-    {
-        EnsureAlive();
-        var rc = Native.argos_list_nodes(_handle, out var ptr);
-        if (rc != 0) throw new ArgosException(Native.LastError());
-        return Native.TakeString(ptr);
-    }
+    /// <summary>Explain one scope by its node ID or root path.</summary>
+    public ExplainScopeResult ExplainScope(string scope) =>
+        ArgosJson.Deserialize<ExplainScopeResult>(Call(Native.argos_explain_scope, scope));
 
-    public string Health()
-    {
-        EnsureAlive();
-        var rc = Native.argos_workspace_health(_handle, out var ptr);
-        if (rc != 0) throw new ArgosException(Native.LastError());
-        return Native.TakeString(ptr);
-    }
+    /// <summary>The node that owns <paramref name="path"/>, or null.</summary>
+    public OwnerHit? FindOwner(string path) =>
+        System.Text.Json.JsonSerializer.Deserialize<OwnerHit?>(Call(Native.argos_find_owner, path), ArgosJson.Options);
 
-    public static string ComputeDelta(string oldSnapshotJson, string newSnapshotJson)
+    public IReadOnlyList<WatchScope> ListScopes() =>
+        ArgosJson.Deserialize<List<WatchScope>>(Call(Native.argos_list_scopes));
+
+    public IReadOnlyList<WorkspaceNode> ListNodes() =>
+        ArgosJson.Deserialize<List<WorkspaceNode>>(Call(Native.argos_list_nodes));
+
+    public HealthReport Health() => ArgosJson.Deserialize<HealthReport>(Call(Native.argos_workspace_health));
+
+    public PlatformInfo PlatformInfo() => ArgosJson.Deserialize<PlatformInfo>(Call(Native.argos_platform_info));
+
+    /// <summary>Scope node IDs a change event affects (never paths).</summary>
+    public IReadOnlyList<string> GetAffectedScopes(DomainEvent changeEvent) =>
+        GetAffectedScopes(ArgosJson.Serialize(changeEvent));
+
+    /// <summary>Scope node IDs for a change event given as contract JSON.</summary>
+    public IReadOnlyList<string> GetAffectedScopes(string changeEventJson) =>
+        ArgosJson.Deserialize<List<string>>(Call(Native.argos_get_affected_scopes, changeEventJson));
+
+    public static SnapshotDelta ComputeDelta(WorkspaceSnapshot oldSnapshot, WorkspaceSnapshot newSnapshot) =>
+        ComputeDelta(ArgosJson.Serialize(oldSnapshot), ArgosJson.Serialize(newSnapshot));
+
+    public static SnapshotDelta ComputeDelta(string oldSnapshotJson, string newSnapshotJson)
     {
         var rc = Native.argos_compute_delta(oldSnapshotJson, newSnapshotJson, out var ptr);
         if (rc != 0) throw new ArgosException(Native.LastError());
-        return Native.TakeString(ptr);
+        return ArgosJson.Deserialize<SnapshotDelta>(Native.TakeString(ptr));
     }
 
-    public IReadOnlyList<string> GetAffectedScopes(string changeEventJson)
+    /// <summary>Check a snapshot against the contract invariants.</summary>
+    public static SnapshotValidation ValidateSnapshot(WorkspaceSnapshot snapshot) =>
+        ValidateSnapshot(ArgosJson.Serialize(snapshot));
+
+    public static SnapshotValidation ValidateSnapshot(string snapshotJson)
     {
-        EnsureAlive();
-        var rc = Native.argos_get_affected_scopes(_handle, changeEventJson, out var ptr);
+        var rc = Native.argos_snapshot_validate(snapshotJson, out var ptr);
         if (rc != 0) throw new ArgosException(Native.LastError());
-        var json = Native.TakeString(ptr);
-        return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+        return ArgosJson.Deserialize<SnapshotValidation>(Native.TakeString(ptr));
     }
 
     /// <summary>
-    /// Watch filesystem/workspace changes. Cancel via <paramref name="ct"/>, then dispose the workspace.
-    /// Events are hints (not a durable audit log). After scopeRescan or recovery, reconcile from
-    /// <see cref="CurrentSnapshot"/>. Await enumerator completion before <see cref="Dispose"/>.
+    /// Watch filesystem/workspace changes until <paramref name="ct"/> is cancelled. Events are
+    /// hints, not a durable audit log; after <c>scopeRescan</c> reconcile from
+    /// <see cref="CurrentSnapshot"/>. Disposing the workspace ends the watch with
+    /// <see cref="ObjectDisposedException"/>.
     /// </summary>
-    public async IAsyncEnumerable<string> WatchAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    public async IAsyncEnumerable<DomainEvent> WatchAsync(
+        [EnumeratorCancellation] CancellationToken ct = default,
+        int pollIntervalMs = 50)
     {
-        EnsureAlive();
-        var rc = Native.argos_watch_start(_handle);
-        if (rc != 0) throw new ArgosException(Native.LastError());
+        Check(Native.argos_watch_start(_handle));
         try
         {
             while (!ct.IsCancellationRequested)
             {
-                var poll = Native.argos_watch_poll(_handle, out var ptr);
-                if (poll != 0) throw new ArgosException(Native.LastError());
-                var json = Native.TakeString(ptr);
-                using var doc = JsonDocument.Parse(json);
-                foreach (var el in doc.RootElement.EnumerateArray())
-                    yield return el.GetRawText();
-                await Task.Delay(50, ct).ConfigureAwait(false);
+                var json = Call(Native.argos_watch_poll);
+                foreach (var ev in ArgosJson.Deserialize<List<DomainEvent>>(json))
+                    yield return ev;
+                await Task.Delay(pollIntervalMs, ct).ConfigureAwait(false);
             }
         }
         finally
         {
-            Native.argos_watch_stop(_handle);
+            if (!_handle.IsClosed)
+            {
+                try { Native.argos_watch_stop(_handle); }
+                catch (ObjectDisposedException) { }
+            }
         }
     }
 
-    private void EnsureAlive()
-    {
-        ObjectDisposedException.ThrowIf(_disposed || _handle == IntPtr.Zero, this);
-    }
-
-    public void Dispose()
-    {
-        if (_disposed) return;
-        if (_handle != IntPtr.Zero)
-        {
-            Native.argos_workspace_free(_handle);
-            _handle = IntPtr.Zero;
-        }
-        _disposed = true;
-    }
+    public void Dispose() => _handle.Dispose();
 
     public ValueTask DisposeAsync()
     {
         Dispose();
         return ValueTask.CompletedTask;
+    }
+
+    private delegate int OutCall(WorkspaceSafeHandle handle, out IntPtr json);
+
+    private delegate int OutCallWithArg(WorkspaceSafeHandle handle, string arg, out IntPtr json);
+
+    private string Call(OutCall call)
+    {
+        Check(call(_handle, out var ptr));
+        return Native.TakeString(ptr);
+    }
+
+    private string Call(OutCallWithArg call, string arg)
+    {
+        ArgumentNullException.ThrowIfNull(arg);
+        Check(call(_handle, arg, out var ptr));
+        return Native.TakeString(ptr);
+    }
+
+    private void Check(int rc)
+    {
+        if (rc != 0) throw new ArgosException(Native.LastError());
     }
 }
 
@@ -172,51 +173,74 @@ public sealed class ArgosException : Exception
     public ArgosException(string message) : base(message) { }
 }
 
+/// <summary>Owns one native workspace handle; freed once, after in-flight calls return.</summary>
+internal sealed class WorkspaceSafeHandle : SafeHandle
+{
+    public WorkspaceSafeHandle() : base(IntPtr.Zero, ownsHandle: true) { }
+
+    public override bool IsInvalid => handle == IntPtr.Zero;
+
+    protected override bool ReleaseHandle()
+    {
+        Native.argos_workspace_free(handle);
+        return true;
+    }
+}
+
 internal static class Native
 {
     private const string Lib = "argos_ffi";
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_workspace_open([MarshalAs(UnmanagedType.LPUTF8Str)] string root, [MarshalAs(UnmanagedType.LPUTF8Str)] string optionsJson, out IntPtr outWorkspace);
+    public static extern int argos_workspace_open([MarshalAs(UnmanagedType.LPUTF8Str)] string root, [MarshalAs(UnmanagedType.LPUTF8Str)] string optionsJson, out WorkspaceSafeHandle outWorkspace);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void argos_workspace_free(IntPtr workspace);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_workspace_current_snapshot(IntPtr workspace, out IntPtr outJson);
+    public static extern int argos_workspace_current_snapshot(WorkspaceSafeHandle workspace, out IntPtr outJson);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_workspace_rebuild_snapshot(IntPtr workspace, out IntPtr outJson);
+    public static extern int argos_workspace_rebuild_snapshot(WorkspaceSafeHandle workspace, out IntPtr outJson);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_explain_path(IntPtr workspace, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, out IntPtr outJson);
+    public static extern int argos_snapshot_validate([MarshalAs(UnmanagedType.LPUTF8Str)] string snapshotJson, out IntPtr outReport);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_find_owner(IntPtr workspace, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, out IntPtr outJson);
+    public static extern int argos_explain_path(WorkspaceSafeHandle workspace, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, out IntPtr outJson);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_list_scopes(IntPtr workspace, out IntPtr outJson);
+    public static extern int argos_explain_scope(WorkspaceSafeHandle workspace, [MarshalAs(UnmanagedType.LPUTF8Str)] string scope, out IntPtr outJson);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_list_nodes(IntPtr workspace, out IntPtr outJson);
+    public static extern int argos_find_owner(WorkspaceSafeHandle workspace, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, out IntPtr outJson);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_workspace_health(IntPtr workspace, out IntPtr outJson);
+    public static extern int argos_list_scopes(WorkspaceSafeHandle workspace, out IntPtr outJson);
+
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int argos_list_nodes(WorkspaceSafeHandle workspace, out IntPtr outJson);
+
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int argos_workspace_health(WorkspaceSafeHandle workspace, out IntPtr outJson);
+
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int argos_platform_info(WorkspaceSafeHandle workspace, out IntPtr outJson);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int argos_compute_delta([MarshalAs(UnmanagedType.LPUTF8Str)] string oldJson, [MarshalAs(UnmanagedType.LPUTF8Str)] string newJson, out IntPtr outJson);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_get_affected_scopes(IntPtr workspace, [MarshalAs(UnmanagedType.LPUTF8Str)] string eventJson, out IntPtr outJson);
+    public static extern int argos_get_affected_scopes(WorkspaceSafeHandle workspace, [MarshalAs(UnmanagedType.LPUTF8Str)] string eventJson, out IntPtr outJson);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_watch_start(IntPtr workspace);
+    public static extern int argos_watch_start(WorkspaceSafeHandle workspace);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_watch_stop(IntPtr workspace);
+    public static extern int argos_watch_stop(WorkspaceSafeHandle workspace);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int argos_watch_poll(IntPtr workspace, out IntPtr outJson);
+    public static extern int argos_watch_poll(WorkspaceSafeHandle workspace, out IntPtr outJson);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int argos_last_error(out IntPtr outMsg);

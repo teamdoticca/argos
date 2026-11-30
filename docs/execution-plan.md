@@ -4,10 +4,10 @@ Live status. Update on every meaningful progress.
 
 ## Current
 
-- **Active epic:** [m30-discovery-robustness](epics/m30-discovery-robustness/) (`in_progress`).
+- **Active epic:** [m31-typed-contract](epics/m31-typed-contract/) (`in_progress`).
 - **Status:** m27 closed; public **0.1.11** published from `b8e608ccba4ea43295848f2d83bfd04f67fdd46c`.
 - **Owner approval (2026-09-19):** Policies, monitored mailbox and distribution rights confirmed; completion of public launch authorized after readiness checks passed.
-- **Last update:** 2026-11-30 - Closed m28 ([PR #34](https://github.com/teamdoticca/argos/pull/34)) and m29 ([PR #35](https://github.com/teamdoticca/argos/pull/35)). Owner chose one **0.2.0** release for m28–m31; 0.1.12 will not be published. Versions set to 0.2.0 (in preparation). Opened m30 discovery robustness on `feat/m30-discovery-robustness`; implementation complete locally (Windows 88 / Linux 89 tests), PR pending.
+- **Last update:** 2026-11-30 - Closed m28 ([PR #34](https://github.com/teamdoticca/argos/pull/34)) and m29 ([PR #35](https://github.com/teamdoticca/argos/pull/35)). Owner chose one **0.2.0** release for m28–m31; 0.1.12 will not be published. Versions set to 0.2.0 (in preparation). Closed m30 ([PR #37](https://github.com/teamdoticca/argos/pull/37)). m31 typed contract on `feat/m31-typed-contract`: implementation complete locally (Windows 97 / Linux 98 tests, npm and NuGet smokes green), PR open.
 
 ## Completed
 
@@ -147,24 +147,31 @@ Path: [docs/done/m29-watch-pipeline](done/m29-watch-pipeline/)
 - [x] Buffer clamp, C ABI panic guard; `scripts/verify-linux.sh`.
 - [x] Windows 82 / Linux 83 tests; [PR #35](https://github.com/teamdoticca/argos/pull/35) merged as `63b427b`; ships in 0.2.0.
 
+### m30-discovery-robustness (done)
+
+Path: [docs/done/m30-discovery-robustness](done/m30-discovery-robustness/)
+
+- [x] Unique node IDs; malformed manifests degrade; workspace globs; single tree walk; case probe without writes.
+- [x] Windows 88 / Linux 89 tests; [PR #37](https://github.com/teamdoticca/argos/pull/37) merged as `386e872`; ships in 0.2.0.
+
 ## In progress
 
-### m30-discovery-robustness (in_progress)
+### m31-typed-contract (in_progress)
 
-Path: [docs/epics/m30-discovery-robustness](epics/m30-discovery-robustness/)
+Path: [docs/epics/m31-typed-contract](epics/m31-typed-contract/)
 
-- [x] Unique node IDs (root-relative on collision)
-- [x] Malformed manifests degrade instead of failing Open/rebuild
-- [x] Workspace globs: `**`, negations, manifest requirement
-- [x] Single shared tree walk; shared topology-manifest definition; root manifest watch on Linux/macOS
-- [x] Case probe without writes
-- [x] Tests: Windows 88, Linux 89; CHANGELOG migration notes
-- [ ] PR CI (macOS checks the case probe)
+- [x] Shared core: open-options parsing, mode-aware `explainPath`, `affected_scopes` (IDs only)
+- [x] Generated JSON Schema + TypeScript declarations with staleness tests; rename hints serialized as `fromPath`/`toPath`
+- [x] Binding parity: `explainScope`, `platformInfo`, snapshot validation in both bindings
+- [x] .NET typed records, `SafeHandle`, thread-pool `OpenAsync` / `RebuildSnapshotAsync`
+- [x] Node typed `index.d.ts`, async open/rebuild/poll, panic guard, non-blocking `watch()`
+- [x] Tests: Windows 97, Linux 98; npm smokes + `tsc`; NuGet smokes on net8/net10; CHANGELOG migration notes
+- [ ] PR CI on Windows/Linux/macOS
 
 ## Next
 
 1. Bassode pins `@teamdoticca/argos@0.1.11` until 0.2.0 ships.
-2. Release line 0.2.0: m30 in progress, then m31 typed contract and binding parity; publish 0.2.0 with migration notes after owner authorization.
+2. Release line 0.2.0: merge m31; publish 0.2.0 with migration notes after owner authorization.
 3. Mnemon integration updates and an optional MCP wrapper epic remain separately scoped (not started).
 4. Follow the [release checklist](RELEASING.md) for future versions; never republish 0.1.11 or retarget its tag; never publish 0.1.12.
 

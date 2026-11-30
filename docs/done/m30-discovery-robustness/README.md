@@ -1,6 +1,6 @@
 # m30 — Discovery robustness
 
-**Status:** in_progress
+**Status:** done
 
 ## Goal
 
@@ -18,7 +18,7 @@ Part of the **0.2.0** release line (m28–m31). Node ID changes are breaking and
 - [x] The case-sensitivity probe never writes into the opened root and reports the volume correctly
 - [x] Regression tests for every item; `cargo fmt`, `clippy -D warnings` and `cargo test --workspace` green on Windows and Linux
 - [x] CHANGELOG 0.2.0 entries with migration notes; COMPATIBILITY updated
-- [ ] PR CI on Windows/Linux/macOS (macOS verifies the case probe)
+- [x] PR CI on Windows/Linux/macOS (macOS verifies the case probe)
 
 ## Non-goals
 

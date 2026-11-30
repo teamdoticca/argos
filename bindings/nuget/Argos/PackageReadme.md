@@ -26,16 +26,16 @@ Publish / run with a matching `-r` / `RuntimeIdentifier`. Managed code uses `Dll
 using Argos;
 
 await using var ws = await ArgosWorkspace.OpenAsync("/path/to/repo");
-var snapshotJson = ws.CurrentSnapshot;
-var scopesJson = ws.ListScopes();
+WorkspaceSnapshot snapshot = ws.CurrentSnapshot;
+IReadOnlyList<WatchScope> scopes = ws.ListScopes();
 
-await foreach (var changeJson in ws.WatchAsync())
+await foreach (DomainEvent change in ws.WatchAsync(ct))
 {
-    var affected = ws.GetAffectedScopes(changeJson);
+    IReadOnlyList<string> affected = ws.GetAffectedScopes(change); // scope node IDs
 }
 ```
 
-`WorkspaceSnapshot` is the sole business truth — open a root, then list nodes/scopes or watch planned scopes.
+`WorkspaceSnapshot` is the sole business truth — open a root, then list nodes/scopes or watch planned scopes. Results are typed records mirroring the published JSON Schema (`contract/argos.schema.json`); `CurrentSnapshotJson` returns the raw contract JSON. The native handle is a `SafeHandle`, so disposing during a call or watch is memory-safe.
 
 ## Links
 

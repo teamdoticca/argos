@@ -1,3 +1,4 @@
+use crate::events::DomainEvent;
 use crate::model::{NodeKind, WorkspaceNode};
 use crate::path_identity::PathIdentity;
 use crate::planner::WatchScope;
@@ -6,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ExplainPathResult {
     pub exists: bool,
@@ -18,6 +20,7 @@ pub struct ExplainPathResult {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ExplainScopeResult {
     pub included: Vec<String>,
@@ -26,6 +29,7 @@ pub struct ExplainScopeResult {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct OwnerHit {
     pub node_id: String,
@@ -41,6 +45,7 @@ pub struct Stats {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PlatformInfo {
     pub os: String,
@@ -50,6 +55,7 @@ pub struct PlatformInfo {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct HealthReport {
     pub status: String,
@@ -57,12 +63,14 @@ pub struct HealthReport {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ValidationIssue {
     pub message: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotValidation {
     pub valid: bool,
@@ -159,6 +167,46 @@ fn path_in_scope(path: &Path, scope: &WatchScope) -> bool {
         }
         rel == *w || rel.starts_with(&format!("{w}/"))
     })
+}
+
+/// Scope node IDs a change event affects (never scope root paths).
+///
+/// A file event resolves to one node: the event `node`, else the scope whose root equals the
+/// event `scope`, else the owner of the event path. A workspace event names its node, or
+/// affects every planned scope when it has none.
+pub fn affected_scopes(snapshot: &WorkspaceSnapshot, event: &DomainEvent) -> Vec<String> {
+    match event {
+        DomainEvent::File {
+            path, scope, node, ..
+        } => {
+            let id = node
+                .clone()
+                .or_else(|| {
+                    scope.as_ref().and_then(|root| {
+                        snapshot
+                            .planning
+                            .scopes
+                            .iter()
+                            .find(|s| &s.root == root)
+                            .map(|s| s.package.clone())
+                    })
+                })
+                .or_else(|| find_owner(snapshot, Path::new(path)).map(|o| o.node_id));
+            id.into_iter().collect()
+        }
+        DomainEvent::Workspace { node, .. } => match node {
+            Some(n) => vec![n.clone()],
+            None => {
+                let mut ids: Vec<String> = Vec::new();
+                for s in &snapshot.planning.scopes {
+                    if !ids.contains(&s.package) {
+                        ids.push(s.package.clone());
+                    }
+                }
+                ids
+            }
+        },
+    }
 }
 
 pub fn explain_scope(snapshot: &WorkspaceSnapshot, scope_root: &str) -> ExplainScopeResult {

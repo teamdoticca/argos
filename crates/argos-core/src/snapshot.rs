@@ -8,6 +8,7 @@ use uuid::Uuid;
 pub const SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum SnapshotState {
     Ready,
@@ -16,6 +17,7 @@ pub enum SnapshotState {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct IdentitySection {
     pub workspace_id: Uuid,
@@ -36,12 +38,14 @@ fn default_mode() -> String {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ModelSection {
     pub nodes: Vec<WorkspaceNode>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FilesystemSection {
     pub case_sensitive: bool,
@@ -51,6 +55,7 @@ pub struct FilesystemSection {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CoverageReport {
     pub complete: bool,
@@ -67,6 +72,7 @@ pub struct CoverageReport {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PlanningSection {
     pub ignores: Vec<String>,
@@ -79,6 +85,7 @@ pub struct PlanningSection {
 
 /// Immutable workspace snapshot — system contract / sole business truth.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceSnapshot {
     pub identity: IdentitySection,
