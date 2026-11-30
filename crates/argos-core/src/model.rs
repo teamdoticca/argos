@@ -41,4 +41,7 @@ pub struct WorkspaceNode {
 #[serde(rename_all = "camelCase")]
 pub struct TopologyResult {
     pub nodes: Vec<WorkspaceNode>,
+    /// Provider failures that did not stop discovery (`manifest-error:<file>: <reason>`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub issues: Vec<String>,
 }

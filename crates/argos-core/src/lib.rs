@@ -22,7 +22,8 @@ pub use diagnostics::{
     OwnerHit, PlatformInfo, SnapshotValidation, Stats, ValidationIssue,
 };
 pub use discovery::{
-    discover_filesystem_root, discover_topology, FilesystemDiscovery, SymlinkPolicy,
+    discover_filesystem_root, discover_topology, is_topology_manifest, FilesystemDiscovery,
+    SymlinkPolicy,
 };
 pub use error::{ArgosError, Result};
 pub use events::{DomainEvent, FileEventKind, WorkspaceEventKind};

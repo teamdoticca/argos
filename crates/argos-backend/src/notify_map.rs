@@ -1,20 +1,14 @@
 //! Shared notify → DomainEvent mapping and bounded receive queue.
 
-use argos_core::{DiscoveryMode, DomainEvent, FileEventKind, WorkspaceEventKind};
+use argos_core::{
+    is_topology_manifest, DiscoveryMode, DomainEvent, FileEventKind, WorkspaceEventKind,
+};
 use notify::event::{AccessKind, AccessMode, ModifyKind, RenameMode};
 use notify::{Config, Event, EventHandler, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError, TrySendError};
 use std::sync::Arc;
-
-const TOPOLOGY_MANIFESTS: &[&str] = &[
-    "pnpm-workspace.yaml",
-    "package.json",
-    "Cargo.toml",
-    ".workspace",
-    ".gitmodules",
-];
 
 /// Bounded notify event queue. Overflow sets a sticky flag drained as `scopeRescan`.
 pub struct BoundedWatchQueue {
@@ -266,13 +260,13 @@ fn maybe_push_path(
 ) {
     let path_s = path_string(path);
     let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
-    if mode == DiscoveryMode::Workspace && TOPOLOGY_MANIFESTS.contains(&name) {
+    if mode == DiscoveryMode::Workspace && is_topology_manifest(name) {
+        // Hint a topology rebuild and keep the per-file signal for consumers.
         out.push(DomainEvent::Workspace {
             kind: WorkspaceEventKind::TopologyChanged,
             node: None,
-            path: Some(path_s),
+            path: Some(path_s.clone()),
         });
-        return;
     }
 
     let is_dir = path.is_dir();
@@ -287,6 +281,39 @@ fn maybe_push_path(
 
 fn path_string(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
+}
+
+/// Ignore files at the root whose edits reload ignore rules.
+const ROOT_IGNORE_FILES: &[&str] = &[".gitignore", ".ignore", ".cursorignore"];
+
+/// Watch roots for a backend: the scope plan, plus a non-recursive watch on the workspace
+/// root in workspace mode when it holds a topology manifest or ignore file.
+pub fn workspace_watch_roots(
+    workspace: &argos_core::Workspace,
+    scopes: &[argos_core::WatchScope],
+) -> Vec<(PathBuf, RecursiveMode)> {
+    let mut roots = collect_watch_roots(scopes);
+    if workspace.mode() == DiscoveryMode::Workspace {
+        let root = workspace.root();
+        let has_root_inputs = std::fs::read_dir(root)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|e| {
+                let name = e.file_name();
+                let name = name.to_string_lossy();
+                e.file_type().is_ok_and(|t| t.is_file())
+                    && (is_topology_manifest(&name) || ROOT_IGNORE_FILES.contains(&name.as_ref()))
+            });
+        let covered = roots
+            .iter()
+            .any(|(p, m)| p == root && matches!(m, RecursiveMode::Recursive));
+        if has_root_inputs && !covered {
+            roots.push((root.to_path_buf(), RecursiveMode::NonRecursive));
+        }
+    }
+    roots.dedup();
+    roots
 }
 
 /// Collect recursive/non-recursive watch roots from scopes.
@@ -508,6 +535,30 @@ mod tests {
         assert!(mapped
             .iter()
             .all(|e| !matches!(e, DomainEvent::Workspace { .. })));
+    }
+
+    #[test]
+    fn workspace_manifest_emits_topology_hint_and_file_event() {
+        let ev = Event {
+            kind: EventKind::Create(CreateKind::File),
+            paths: vec![PathBuf::from("/repo/services/api/go.mod")],
+            attrs: Default::default(),
+        };
+        let mapped = map_notify_event(ev, DiscoveryMode::Workspace, None);
+        assert!(mapped.iter().any(|e| matches!(
+            e,
+            DomainEvent::Workspace {
+                kind: WorkspaceEventKind::TopologyChanged,
+                ..
+            }
+        )));
+        assert!(mapped.iter().any(|e| matches!(
+            e,
+            DomainEvent::File {
+                kind: FileEventKind::FileCreated,
+                ..
+            }
+        )));
     }
 
     #[test]

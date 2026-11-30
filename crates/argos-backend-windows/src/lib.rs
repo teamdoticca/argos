@@ -1,7 +1,7 @@
 //! Windows backend using ReadDirectoryChangesW (via the `notify` crate).
 
 #[cfg(windows)]
-use argos_backend::{collect_watch_roots, start_bounded_watcher};
+use argos_backend::{start_bounded_watcher, workspace_watch_roots};
 use argos_backend::{BoundedWatchQueue, PlatformCapabilities, WatchBackend};
 use argos_core::{DomainEvent, FileEventKind, Result, WatchScope, Workspace};
 use notify::RecommendedWatcher;
@@ -62,23 +62,7 @@ impl WatchBackend for WindowsBackend {
         }
         #[cfg(windows)]
         {
-            let mut roots = collect_watch_roots(scopes);
-            if workspace.mode() == argos_core::DiscoveryMode::Workspace {
-                for name in [
-                    "pnpm-workspace.yaml",
-                    "package.json",
-                    "Cargo.toml",
-                    ".workspace",
-                    ".gitmodules",
-                ] {
-                    let p = workspace.root().join(name);
-                    if p.is_file() {
-                        if let Some(parent) = p.parent() {
-                            roots.push((parent.to_path_buf(), notify::RecursiveMode::NonRecursive));
-                        }
-                    }
-                }
-            }
+            let roots = workspace_watch_roots(workspace, scopes);
             let capacity = workspace.event_buffer_capacity();
             let (watcher, queue) = start_bounded_watcher(capacity, &roots)?;
             workspace.set_backend_name(Some(self.name().into()));

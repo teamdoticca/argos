@@ -16,7 +16,7 @@ enum WorkspacesField {
     Object { packages: Vec<String> },
 }
 
-pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
+pub fn discover(root: &Path, tree: &super::walk::Tree) -> Result<Vec<WorkspaceNode>> {
     let path = root.join("package.json");
     if !path.is_file() {
         return Ok(vec![]);
@@ -38,24 +38,19 @@ pub fn discover(root: &Path) -> Result<Vec<WorkspaceNode>> {
     };
 
     let mut out = Vec::new();
-    for pattern in patterns {
-        for dir in expand_workspace_globs(root, &pattern) {
-            let id = dir
-                .file_name()
-                .map(|s| s.to_string_lossy().to_string())
-                .unwrap_or_else(|| pattern.replace(['*', '/'], "-"));
-            out.push(WorkspaceNode {
-                id,
-                kind: NodeKind::Package,
-                root: dir,
-                path_identity: crate::discovery::blank_identity(),
-                source: DiscoverySource {
-                    provider: provider.into(),
-                    manifest: "package.json".into(),
-                },
-                confidence: Confidence::High,
-            });
-        }
+    for dir in expand_workspace_globs(root, tree, &patterns) {
+        let id = super::walk::dir_id(&dir, "npm-package");
+        out.push(WorkspaceNode {
+            id,
+            kind: NodeKind::Package,
+            root: dir,
+            path_identity: crate::discovery::blank_identity(),
+            source: DiscoverySource {
+                provider: provider.into(),
+                manifest: "package.json".into(),
+            },
+            confidence: Confidence::High,
+        });
     }
     Ok(out)
 }

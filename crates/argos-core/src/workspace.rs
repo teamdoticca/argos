@@ -321,6 +321,7 @@ fn build_snapshot(
     let (topology, coverage) = match mode {
         DiscoveryMode::Workspace => {
             let topology = discover_topology(root)?;
+            let notes = topology.issues.clone();
             (
                 topology,
                 CoverageReport {
@@ -328,7 +329,7 @@ fn build_snapshot(
                     unreadable: Vec::new(),
                     skipped_links: Vec::new(),
                     skipped_outside_root: Vec::new(),
-                    notes: Vec::new(),
+                    notes,
                     requires_reconciliation: false,
                 },
             )
@@ -340,7 +341,7 @@ fn build_snapshot(
         }
     };
 
-    let mut warnings_degraded = false;
+    let mut warnings_degraded = !topology.issues.is_empty();
     for n in &topology.nodes {
         if !n.root.exists() {
             warnings_degraded = true;

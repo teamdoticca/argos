@@ -19,6 +19,19 @@ Collects the m28–m31 work in one minor release. 0.1.12 was prepared but never 
 - Recover only on `overflow`, `watch-failed` and `root-unavailable`; `uncertain-rename` and `platform-other` hints no longer bump `snapshotVersion`.
 - Mark a missing root `degraded` once without version churn; recover, re-arm and emit `scopeRescan` (`root-restored`) when it returns.
 - Clamp `eventBufferCapacity` to 262144; catch panics at the C ABI boundary and borrow handles immutably.
+- Give colliding node IDs their root-relative path (`apps/web`, `packages/web`); unique IDs are unchanged.
+- Keep `Open` and rebuild working when a manifest is malformed or unreadable: the provider is skipped, the snapshot is `degraded`, and `planning.coverage.notes` carries `manifest-error:<file>: <reason>`.
+- Support `**`, nested segments and `!` negations in npm/yarn/pnpm workspace globs; glob-matched directories need a package manifest (`package.json`, `package.yaml`, `package.json5`).
+- Walk the workspace tree once for all walking providers.
+- Use one topology-manifest definition (`is_topology_manifest`) for watch hints, covering every provider; manifest changes emit `topologyChanged` and keep their file event. Linux and macOS backends now also watch root manifests and ignore files, like Windows.
+- Detect case sensitivity without writing probe files into the opened root.
+
+### Migration notes
+
+- **Node IDs:** nodes whose directory or file name collides with another node now use their root-relative path as `id` (and as `planning.scopes[].package`, owner and event `node`). Re-key any stored IDs for such packages; unique IDs are unchanged.
+- **Workspace globs:** `packages/*` (and other globs) no longer turn folders without a package manifest into nodes. Exact paths in workspace lists are unchanged.
+- **Manifest events:** a topology-manifest change now yields both `topologyChanged` and the file event (previously only `topologyChanged`).
+- **Malformed manifests:** `Open` no longer throws for a broken root manifest; check `identity.state == "degraded"` and `planning.coverage.notes` for `manifest-error:` entries.
 
 ## 0.1.11
 
