@@ -46,7 +46,7 @@ Argos is public; anonymous clone and README access succeeded. Master requires PR
 | m28 Ignore correctness | [done/m28-ignore-correctness](done/m28-ignore-correctness/) | done |
 | m29 Watch pipeline | [done/m29-watch-pipeline](done/m29-watch-pipeline/) | done |
 | m30 Discovery robustness | [done/m30-discovery-robustness](done/m30-discovery-robustness/) | done |
-| m31 Typed contract and binding parity | [epics/m31-typed-contract](epics/m31-typed-contract/) | in_progress |
+| m31 Typed contract and binding parity | [done/m31-typed-contract](done/m31-typed-contract/) | done |
 
 Dependency maintenance completed 2026-09-19: [PR #10](https://github.com/teamdoticca/argos/pull/10) consolidated TOML document parsing, coordinated napi 3/CLI migration, uuid/napi-build patches and Cargo napi grouping. Final PR-head and merged-master workflows passed; superseded proposals #3 through #8 are closed. Local Windows/Linux strict Rust gates and 38 tests each also passed. Evidence is archived with m24; the changes shipped in the separately authorized m25 release.
 
@@ -54,7 +54,7 @@ Packaging maintenance: the managed Argos NuGet wrapper now has a stable public s
 
 Package line **0.1.11** is public ([npm](https://www.npmjs.com/package/@teamdoticca/argos/v/0.1.11), [NuGet](https://www.nuget.org/packages/Argos/0.1.11), [v0.1.11](https://github.com/teamdoticca/argos/releases/tag/v0.1.11)). Bassode should pin `@teamdoticca/argos@0.1.11` until **0.2.0** ships.
 
-**Release line 0.2.0 (owner decision, 2026-11-30):** m28–m31 ship together as one minor release; 0.1.12 was prepared but never published. Done and merged on master: **m28 Ignore correctness** ([PR #34](https://github.com/teamdoticca/argos/pull/34)) **m29 Watch pipeline** ([PR #35](https://github.com/teamdoticca/argos/pull/35)) and **m30 Discovery robustness** ([PR #37](https://github.com/teamdoticca/argos/pull/37); node ID change). Remaining before publication: **m31 typed contract and binding parity** (`in_progress`; typed .NET API, generated schema and TypeScript types), with migration notes.
+**Release line 0.2.0 (owner decision, 2026-11-30):** m28–m31 ship together as one minor release; 0.1.12 was prepared but never published. Done and merged on master: **m28 Ignore correctness** ([PR #34](https://github.com/teamdoticca/argos/pull/34)), **m29 Watch pipeline** ([PR #35](https://github.com/teamdoticca/argos/pull/35)), **m30 Discovery robustness** ([PR #37](https://github.com/teamdoticca/argos/pull/37); node ID change) and **m31 Typed contract and binding parity** ([PR #38](https://github.com/teamdoticca/argos/pull/38); typed .NET API, generated schema and TypeScript types). The release line is complete on master; publishing 0.2.0 with migration notes awaits owner authorization.
 
 ## Done
 
@@ -93,6 +93,7 @@ The npmjs/nugetorg environments require maintainer approval and restrict deploym
 - [m28-ignore-correctness](done/m28-ignore-correctness/)
 - [m29-watch-pipeline](done/m29-watch-pipeline/)
 - [m30-discovery-robustness](done/m30-discovery-robustness/)
+- [m31-typed-contract](done/m31-typed-contract/)
 
 ## Deferred
 
