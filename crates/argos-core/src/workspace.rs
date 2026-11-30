@@ -15,6 +15,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 pub const DEFAULT_FILESYSTEM_EVENT_BUFFER: usize = 8192;
+/// Upper bound for `OpenOptions.event_buffer_capacity` (the bounded queue preallocates).
+pub const MAX_EVENT_BUFFER: usize = 262_144;
 
 #[derive(Debug, Clone, Default)]
 pub struct OpenOptions {
@@ -99,7 +101,7 @@ impl Workspace {
                 DiscoveryMode::Filesystem => DEFAULT_FILESYSTEM_EVENT_BUFFER,
                 DiscoveryMode::Workspace => DEFAULT_FILESYSTEM_EVENT_BUFFER,
             })
-            .max(1);
+            .clamp(1, MAX_EVENT_BUFFER);
 
         let (snapshot, snap_v, content_v) = build_snapshot(
             &root,
@@ -261,10 +263,11 @@ impl Workspace {
         Ok(arc)
     }
 
-    /// Whether a relative-to-root path should emit a file event under current filters.
+    /// Whether a path should emit a watch event: workspace mode drops paths the ignore
+    /// engine ignores (files and directories); filesystem mode applies include/exclude filters.
     pub fn file_event_eligible(&self, absolute: &Path) -> bool {
         if self.mode != DiscoveryMode::Filesystem {
-            return true;
+            return !self.ignore().is_ignored(absolute);
         }
         let absolute = crate::path_identity::canonicalize_lossy(absolute);
         let Ok(rel) = absolute.strip_prefix(&self.root) else {

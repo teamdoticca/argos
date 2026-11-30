@@ -1,18 +1,14 @@
 //! Node-API bindings for Argos. Snapshot remains sole business truth.
 
-use argos_backend::WatchBackend;
+use argos_backend::{WatchBackend, WatchSession};
 use argos_core::{
     compute_delta as compute_delta_core, explain_path, find_owner, list_nodes, list_scopes,
-    workspace_health, DomainEvent, FileEventKind, OpenOptions, Workspace as CoreWorkspace,
+    workspace_health, DomainEvent, OpenOptions, Workspace as CoreWorkspace,
 };
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use parking_lot::Mutex;
 use std::path::PathBuf;
-
-struct WatchSession {
-    backend: Box<dyn WatchBackend>,
-}
 
 #[napi]
 pub struct Workspace {
@@ -91,17 +87,18 @@ impl Workspace {
 
     #[napi]
     pub fn watch_start(&self) -> Result<()> {
-        let scopes = self.inner.current_snapshot().planning.scopes.clone();
-        let mut backend = create_native_backend();
-        backend.start(&self.inner, &scopes).map_err(to_napi_err)?;
-        *self.watch.lock() = Some(WatchSession { backend });
+        let session =
+            WatchSession::start(&self.inner, create_native_backend()).map_err(to_napi_err)?;
+        if let Some(mut previous) = self.watch.lock().replace(session) {
+            let _ = previous.stop();
+        }
         Ok(())
     }
 
     #[napi]
     pub fn watch_stop(&self) -> Result<()> {
         if let Some(mut session) = self.watch.lock().take() {
-            session.backend.stop().map_err(to_napi_err)?;
+            session.stop().map_err(to_napi_err)?;
         }
         Ok(())
     }
@@ -112,45 +109,9 @@ impl Workspace {
         let Some(session) = guard.as_mut() else {
             return Err(Error::from_reason("watch not started"));
         };
-        let events = session.backend.poll().map_err(to_napi_err)?;
-        let needs_recovery = events.iter().any(|e| {
-            matches!(
-                e,
-                DomainEvent::File {
-                    kind: FileEventKind::ScopeRescan,
-                    ..
-                }
-            )
-        });
-        let topology_changed = events.iter().any(|e| {
-            matches!(
-                e,
-                DomainEvent::Workspace {
-                    kind: argos_core::WorkspaceEventKind::TopologyChanged,
-                    ..
-                }
-            )
-        });
+        let events = session.poll(&self.inner).map_err(to_napi_err)?;
         drop(guard);
-
-        if needs_recovery {
-            let _ = self.inner.mark_recovering();
-            if let Err(e) = self.inner.mark_ready_from_rebuild() {
-                let _ = self
-                    .inner
-                    .mark_degraded_root_unavailable(&format!("root-unavailable:{e}"));
-            }
-        } else if topology_changed {
-            let _ = self.inner.rebuild_snapshot();
-        }
-
-        let snap = self.inner.current_snapshot();
-        let enriched: Vec<DomainEvent> = events
-            .into_iter()
-            .filter(|ev| event_passes_filter(&self.inner, ev))
-            .map(|ev| enrich_event(&snap, ev))
-            .collect();
-        serde_json::to_value(enriched).map_err(to_napi_err)
+        serde_json::to_value(events).map_err(to_napi_err)
     }
 
     #[napi]
@@ -223,39 +184,6 @@ fn parse_open_options(options_json: Option<&str>) -> Result<OpenOptions> {
     })
 }
 
-fn event_passes_filter(ws: &CoreWorkspace, event: &DomainEvent) -> bool {
-    match event {
-        DomainEvent::File {
-            kind,
-            path,
-            from_path,
-            to_path,
-            ..
-        } => {
-            if matches!(kind, FileEventKind::ScopeRescan) {
-                return true;
-            }
-            if matches!(kind, FileEventKind::FileRenamed) {
-                let from_ok = from_path
-                    .as_ref()
-                    .map(|p| ws.file_event_eligible(PathBuf::from(p).as_path()))
-                    .unwrap_or(false);
-                let to_ok = to_path
-                    .as_ref()
-                    .map(|p| ws.file_event_eligible(PathBuf::from(p).as_path()))
-                    .unwrap_or_else(|| ws.file_event_eligible(PathBuf::from(path).as_path()));
-                return from_ok || to_ok;
-            }
-            let p = PathBuf::from(path);
-            if p.is_dir() {
-                return true;
-            }
-            ws.file_event_eligible(&p)
-        }
-        DomainEvent::Workspace { .. } => true,
-    }
-}
-
 fn to_napi_err(e: impl ToString) -> Error {
     Error::from_reason(e.to_string())
 }
@@ -310,42 +238,5 @@ impl WatchBackend for UnsupportedBackend {
     }
     fn watched_roots(&self) -> Vec<PathBuf> {
         vec![]
-    }
-}
-
-fn enrich_event(snapshot: &argos_core::WorkspaceSnapshot, event: DomainEvent) -> DomainEvent {
-    match event {
-        DomainEvent::File {
-            kind,
-            path,
-            node,
-            scope,
-            from_path,
-            to_path,
-            reason,
-        } => {
-            let owner = find_owner(snapshot, PathBuf::from(&path).as_path());
-            let node = node.or_else(|| owner.as_ref().map(|o| o.node_id.clone()));
-            let scope = scope.or_else(|| {
-                owner.as_ref().and_then(|o| {
-                    snapshot
-                        .planning
-                        .scopes
-                        .iter()
-                        .find(|s| s.package == o.node_id)
-                        .map(|s| s.root.clone())
-                })
-            });
-            DomainEvent::File {
-                kind,
-                path,
-                node,
-                scope,
-                from_path,
-                to_path,
-                reason,
-            }
-        }
-        other => other,
     }
 }

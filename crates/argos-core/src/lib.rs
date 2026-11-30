@@ -37,4 +37,6 @@ pub use snapshot::{
     CoverageReport, FilesystemSection, IdentitySection, ModelSection, PlanningSection,
     SnapshotState, WorkspaceSnapshot, SCHEMA_VERSION,
 };
-pub use workspace::{DiscoveryMode, OpenOptions, Workspace, DEFAULT_FILESYSTEM_EVENT_BUFFER};
+pub use workspace::{
+    DiscoveryMode, OpenOptions, Workspace, DEFAULT_FILESYSTEM_EVENT_BUFFER, MAX_EVENT_BUFFER,
+};

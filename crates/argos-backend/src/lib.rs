@@ -1,10 +1,15 @@
 //! Argos watch backend abstraction and PlatformCapabilities.
 
 mod notify_map;
+mod session;
 
 pub use notify_map::{
     collect_watch_roots, is_non_mutating_access, map_notify_event, start_bounded_watcher,
     BoundedWatchQueue,
+};
+pub use session::{
+    enrich_event, WatchSession, REASON_OVERFLOW, REASON_ROOT_RESTORED, REASON_ROOT_UNAVAILABLE,
+    REASON_SCOPE_ADDED, REASON_WATCH_FAILED,
 };
 
 use argos_core::{DomainEvent, Result, WatchScope, Workspace};
