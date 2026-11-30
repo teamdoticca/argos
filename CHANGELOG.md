@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-## 0.2.0 (in preparation)
+## 0.2.0
 
-Collects the m28–m31 work in one minor release. 0.1.12 was prepared but never published; the next public version is 0.2.0. Breaking changes are listed under migration notes.
+Collects the m28–m31 work in one minor release. 0.1.12 was prepared but never published. Breaking changes are listed under migration notes.
 
 - Evaluate ignore rules relative to the workspace root: an ancestor directory named like a hard default (`build`, `dist`, `target`, `vendor`, `.cache`, …) no longer marks the whole workspace as ignored or drops source scopes.
 - Use real gitignore semantics for `.gitignore`, `.ignore` and `.cursorignore` (anchoring, negation, directory-only patterns, ignored-directory contents); nested `.gitignore` files apply relative to their own directory and the nested scan skips hard-default directories.
