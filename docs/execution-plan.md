@@ -4,10 +4,10 @@ Live status. Update on every meaningful progress.
 
 ## Current
 
-- **Active epic:** none.
+- **Active epic:** [m28-ignore-correctness](epics/m28-ignore-correctness/) (`in_progress`).
 - **Status:** m27 closed; public **0.1.11** published from `b8e608ccba4ea43295848f2d83bfd04f67fdd46c`.
 - **Owner approval (2026-09-19):** Policies, monitored mailbox and distribution rights confirmed; completion of public launch authorized after readiness checks passed.
-- **Last update:** 2026-11-10 - Closed m27 after 0.1.11 npm/NuGet publish and tag `v0.1.11`. No next epic started.
+- **Last update:** 2026-11-29 - Opened m28 ignore correctness on branch `fix/m28-ignore-correctness` after a full-repository review reproduced ancestor-directory and case-folding ignore defects. Implementation and 0.1.12 preparation complete locally; PR CI pending.
 
 ## Completed
 
@@ -131,11 +131,25 @@ Path: [docs/done/m27-ignore-access-watch-noise](done/m27-ignore-access-watch-noi
 - [x] Unit + Linux integration + Bookworm Node `followConfined` idle-scan evidence.
 - [x] [PR #31](https://github.com/teamdoticca/argos/pull/31) merged; public **0.1.11** on npmjs + nuget.org; tag [v0.1.11](https://github.com/teamdoticca/argos/releases/tag/v0.1.11).
 
+## In progress
+
+### m28-ignore-correctness (in_progress)
+
+Path: [docs/epics/m28-ignore-correctness](epics/m28-ignore-correctness/)
+
+- [x] Root-relative ignore evaluation; outside-root paths use common-ancestor components
+- [x] Case-insensitive hard defaults, gitignore and filesystem filters
+- [x] Real gitignore semantics via the `ignore` crate; nested files relative to their directory
+- [x] Reload ignore rules on rebuild; `find_owner` component boundaries
+- [x] Regression tests (11 new, 70 total green on Windows); version 0.1.12 prepared
+- [ ] PR CI on Windows/Linux/macOS; owner-authorized publish and tag `v0.1.12`
+
 ## Next
 
-1. Bassode pins `@teamdoticca/argos@0.1.11`.
-2. Mnemon integration updates and an optional MCP wrapper epic remain separately scoped (not started).
-3. Follow the [release checklist](RELEASING.md) for future versions; never republish 0.1.11 or retarget its tag.
+1. Bassode pins `@teamdoticca/argos@0.1.11` until 0.1.12 ships.
+2. Planned after m28: m29 watch pipeline (ignore-filtered events, scope re-arm, debounced rebuild), m30 discovery robustness (unique node IDs, single walk, degraded open on malformed manifests), m31 typed contract and binding parity.
+3. Mnemon integration updates and an optional MCP wrapper epic remain separately scoped (not started).
+4. Follow the [release checklist](RELEASING.md) for future versions; never republish 0.1.11 or retarget its tag.
 
 ## Blockers
 

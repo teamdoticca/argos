@@ -27,6 +27,8 @@ In Node, pass an AbortSignal to watch, await termination, then call close in a f
 
 Topology events can rebuild the snapshot. Events are filesystem notifications, not a durable, ordered audit log or a guaranteed one-event-per-edit stream. Reconcile against CurrentSnapshot after topology/recovery changes. Consumers must handle missed/coalesced events and periodic reconciliation where correctness requires it.
 
+Workspace-mode ignore rules are evaluated relative to the opened root (directories above the root never count) with gitignore semantics, folded to the volume's case sensitivity, and reloaded on rebuild. `planning.ignores` is descriptive; use `explainPath` for the effective decision. Watch events are not yet filtered through ignore rules in workspace mode.
+
 Non-mutating access notifications (open, read, close-after-read) are dropped before the bounded watch queue and do not become `fileModified`. Close-after-write remains a modification hint. Overflow protection still applies to retained mutation events.
 
 ### Filesystem mode

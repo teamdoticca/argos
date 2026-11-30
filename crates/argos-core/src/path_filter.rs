@@ -1,6 +1,6 @@
 //! Consumer path include/exclude filters for filesystem mode.
 
-use globset::{Glob, GlobSet, GlobSetBuilder};
+use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -19,29 +19,27 @@ pub struct PathFilter {
     exclude: Option<GlobSet>,
     include_patterns: Vec<String>,
     exclude_patterns: Vec<String>,
-    case_sensitive: bool,
 }
 
 impl PathFilter {
-    pub fn empty(case_sensitive: bool) -> Self {
+    /// Case sensitivity is irrelevant without patterns; kept for API stability.
+    pub fn empty(_case_sensitive: bool) -> Self {
         Self {
             include: None,
             exclude: None,
             include_patterns: Vec::new(),
             exclude_patterns: Vec::new(),
-            case_sensitive,
         }
     }
 
     pub fn from_spec(spec: &PathFilterSpec, case_sensitive: bool) -> crate::Result<Self> {
-        let include = build_set(&spec.include)?;
-        let exclude = build_set(&spec.exclude)?;
+        let include = build_set(&spec.include, case_sensitive)?;
+        let exclude = build_set(&spec.exclude, case_sensitive)?;
         Ok(Self {
             include,
             exclude,
             include_patterns: spec.include.clone(),
             exclude_patterns: spec.exclude.clone(),
-            case_sensitive,
         })
     }
 
@@ -60,20 +58,13 @@ impl PathFilter {
             .to_string()
     }
 
-    fn candidate(&self, rel: &str) -> String {
-        if self.case_sensitive {
-            rel.to_string()
-        } else {
-            rel.to_lowercase()
-        }
-    }
-
     /// Whether a directory should be traversed while discovering matching descendants.
     /// Exclude that matches the directory itself blocks traversal; include never blocks traversal.
     pub fn should_traverse_dir(&self, rel: &str) -> bool {
-        let c = self.candidate(rel);
+        // Globs are compiled case-insensitively on case-insensitive volumes.
+        let c = rel;
         if let Some(ex) = &self.exclude {
-            if !c.is_empty() && ex.is_match(&c) {
+            if !c.is_empty() && ex.is_match(c) {
                 return false;
             }
             // Also match trailing-slash style directory patterns against `rel/**` form.
@@ -91,15 +82,15 @@ impl PathFilter {
 
     /// File eligibility: exclude wins; empty include means all files are eligible.
     pub fn file_matches(&self, rel: &str) -> bool {
-        let c = self.candidate(rel);
+        let c = rel;
         if let Some(ex) = &self.exclude {
-            if ex.is_match(&c) {
+            if ex.is_match(c) {
                 return false;
             }
         }
         match &self.include {
             None => true,
-            Some(inc) => inc.is_match(&c),
+            Some(inc) => inc.is_match(c),
         }
     }
 
@@ -109,14 +100,16 @@ impl PathFilter {
     }
 }
 
-fn build_set(patterns: &[String]) -> crate::Result<Option<GlobSet>> {
+fn build_set(patterns: &[String], case_sensitive: bool) -> crate::Result<Option<GlobSet>> {
     if patterns.is_empty() {
         return Ok(None);
     }
     let mut builder = GlobSetBuilder::new();
     for p in patterns {
         let normalized = p.replace('\\', "/");
-        let glob = Glob::new(&normalized)
+        let glob = GlobBuilder::new(&normalized)
+            .case_insensitive(!case_sensitive)
+            .build()
             .map_err(|e| crate::ArgosError::Parse(format!("filter glob '{normalized}': {e}")))?;
         builder.add(glob);
     }

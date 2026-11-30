@@ -80,12 +80,24 @@ pub fn list_scopes(snapshot: &WorkspaceSnapshot) -> &[WatchScope] {
 pub fn find_owner(snapshot: &WorkspaceSnapshot, path: &Path) -> Option<OwnerHit> {
     let case_sensitive = snapshot.filesystem.case_sensitive;
     let target = PathIdentity::from_path(path, case_sensitive);
+    let target_key = target.key.trim_end_matches('/');
     let mut best: Option<&WorkspaceNode> = None;
     let mut best_len = 0usize;
     for node in &snapshot.model.nodes {
-        let root_id = PathIdentity::from_path(&node.root, case_sensitive);
-        if target.key.starts_with(&root_id.key) && root_id.key.len() >= best_len {
-            best_len = root_id.key.len();
+        // Reuse the identity computed at discovery; fall back for hand-built snapshots.
+        let computed;
+        let root_key = if node.path_identity.key.is_empty() {
+            computed = PathIdentity::from_path(&node.root, case_sensitive).key;
+            computed.as_str()
+        } else {
+            node.path_identity.key.as_str()
+        };
+        let root_key = root_key.trim_end_matches('/');
+        let within = target_key == root_key
+            || (target_key.starts_with(root_key)
+                && target_key.as_bytes().get(root_key.len()) == Some(&b'/'));
+        if within && root_key.len() >= best_len {
+            best_len = root_key.len();
             best = Some(node);
         }
     }
