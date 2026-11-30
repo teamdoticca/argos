@@ -59,7 +59,7 @@ pub struct Workspace {
     mode: DiscoveryMode,
     symlink_mode: String,
     symlink_policy: SymlinkPolicy,
-    ignore: IgnoreEngine,
+    ignore: RwLock<Arc<IgnoreEngine>>,
     path_filter: PathFilter,
     event_buffer_capacity: usize,
     snapshot: RwLock<Arc<WorkspaceSnapshot>>,
@@ -124,7 +124,7 @@ impl Workspace {
             mode,
             symlink_mode,
             symlink_policy,
-            ignore,
+            ignore: RwLock::new(Arc::new(ignore)),
             path_filter,
             event_buffer_capacity,
             snapshot: RwLock::new(Arc::new(snapshot)),
@@ -170,6 +170,13 @@ impl Workspace {
         let prev_snap = *self.snapshot_version.read();
         let prev_content = *self.content_version.read();
         let old = self.current_snapshot();
+        // Reload ignore rules so edited ignore files take effect on rebuild.
+        let ignore = match self.mode {
+            DiscoveryMode::Workspace => {
+                Arc::new(IgnoreEngine::build(&self.root, self.case_sensitive)?)
+            }
+            DiscoveryMode::Filesystem => self.ignore(),
+        };
         let (mut new_snap, _, _) = build_snapshot(
             &self.root,
             self.workspace_id,
@@ -177,7 +184,7 @@ impl Workspace {
             self.mode,
             &self.symlink_mode,
             self.symlink_policy,
-            &self.ignore,
+            &ignore,
             &self.path_filter,
             prev_snap + 1,
             prev_content,
@@ -197,13 +204,15 @@ impl Workspace {
             new_snap.identity.previous_content_version = old.identity.previous_content_version;
         }
         *self.snapshot_version.write() = prev_snap + 1;
+        *self.ignore.write() = ignore;
         let arc = Arc::new(new_snap);
         *self.snapshot.write() = arc.clone();
         Ok(arc)
     }
 
-    pub fn ignore(&self) -> &IgnoreEngine {
-        &self.ignore
+    /// Ignore rules used by the current snapshot (reloaded on rebuild).
+    pub fn ignore(&self) -> Arc<IgnoreEngine> {
+        self.ignore.read().clone()
     }
 
     pub fn set_backend_name(&self, name: Option<String>) {
@@ -418,5 +427,9 @@ fn content_fingerprint(snapshot: &WorkspaceSnapshot) -> String {
         snapshot.planning.coverage.requires_reconciliation,
         snapshot.planning.coverage.unreadable.len()
     );
-    format!("{nodes:?}|{scopes:?}|{coverage}")
+    let ignores = snapshot.planning.ignores.join(
+        "
+",
+    );
+    format!("{nodes:?}|{scopes:?}|{coverage}|{ignores}")
 }

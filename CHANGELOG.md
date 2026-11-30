@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.1.12
+
+- Evaluate ignore rules relative to the workspace root: an ancestor directory named like a hard default (`build`, `dist`, `target`, `vendor`, `.cache`, …) no longer marks the whole workspace as ignored or drops source scopes.
+- Use real gitignore semantics for `.gitignore`, `.ignore` and `.cursorignore` (anchoring, negation, directory-only patterns, ignored-directory contents); nested `.gitignore` files apply relative to their own directory and the nested scan skips hard-default directories.
+- Fold case for hard defaults, ignore files and filesystem-mode include/exclude globs on case-insensitive volumes (for example `Pods`, `*.LOG`, `**/*.FLAC`).
+- Reload ignore rules on `rebuild_snapshot`; changed rules bump `contentVersion`.
+- `explainPath.ignoreRule` reports the original ignore line or hard-default pattern; `planning.ignores` keeps its descriptive format and `schemaVersion` stays 1.
+- `find_owner` respects path-component boundaries (`packages/app` no longer owns `packages/app-admin`) and reuses stored node identities.
+- Canonicalize missing paths through their deepest existing ancestor so deleted-file events resolve under Windows short names and macOS `/var` symlinks.
+
 ## 0.1.11
 
 - Ignore non-mutating filesystem access notifications (open, read, close-after-read) before the bounded watch queue so read-only scans cannot fake `fileModified` or overflow into `scopeRescan`.

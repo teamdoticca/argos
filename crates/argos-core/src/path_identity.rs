@@ -68,14 +68,37 @@ fn probe_case_sensitive(root: &Path) -> bool {
 
 pub fn canonicalize_lossy(path: &Path) -> PathBuf {
     if let Ok(c) = path.canonicalize() {
-        // Strip Windows \\?\ prefix for stable display.
-        let s = c.to_string_lossy();
-        if let Some(stripped) = s.strip_prefix(r"\\?\") {
-            return PathBuf::from(stripped);
-        }
-        return c;
+        return strip_verbatim(c);
     }
-    normalize_lexically(path)
+    // Missing paths (deleted files, not-yet-created entries): canonicalize the deepest
+    // existing ancestor and re-append the remainder, so short names (Windows 8.3) and
+    // symlinked prefixes (macOS /var -> /private/var) resolve like existing siblings.
+    let normalized = normalize_lexically(path);
+    let mut remainder = Vec::new();
+    let mut cursor = normalized.as_path();
+    while let Some(parent) = cursor.parent() {
+        if let Some(name) = cursor.file_name() {
+            remainder.push(name.to_os_string());
+        }
+        if let Ok(c) = parent.canonicalize() {
+            let mut out = strip_verbatim(c);
+            for name in remainder.iter().rev() {
+                out.push(name);
+            }
+            return out;
+        }
+        cursor = parent;
+    }
+    normalized
+}
+
+/// Strip the Windows `\\?\` prefix for stable display.
+fn strip_verbatim(c: PathBuf) -> PathBuf {
+    let s = c.to_string_lossy();
+    if let Some(stripped) = s.strip_prefix(r"\\?\") {
+        return PathBuf::from(stripped);
+    }
+    c
 }
 
 fn normalize_lexically(path: &Path) -> PathBuf {
