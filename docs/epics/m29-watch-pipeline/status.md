@@ -12,4 +12,4 @@ Branch `feat/m29-watch-pipeline`, opened at the owner's request while m28 awaite
 - Local Windows gates: `scripts/verify.ps1` green (82 tests; 10 new in `crates/argos-backend/tests/watch_session.rs`, 2 in `argos-ffi`).
 - Local Linux gates (2026-11-30): fmt, clippy `-D warnings` and `cargo test --workspace --locked` in `rust:1.98.0` via Docker in WSL Ubuntu-24.04, 83 tests including the inotify integration tests.
 - macOS: PR CI only.
-- Release version not yet chosen (0.1.12 is reserved for m28).
+- Owner decision (2026-11-30): m29 ships together with m28 in **0.1.12**; changelog entries moved into the 0.1.12 section.

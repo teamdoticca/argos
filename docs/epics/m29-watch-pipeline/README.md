@@ -18,7 +18,8 @@ Make workspace-mode watching trustworthy and keep it aligned with the current sn
 - [x] C ABI entry points catch panics and report them as errors; handles are borrowed immutably
 - [x] Deterministic regression tests (scripted backend) for every item above; `cargo fmt`, `clippy -D warnings` and `cargo test --workspace` green
 - [x] Changelog and compatibility notes updated in English
-- [ ] PR CI on Windows/Linux/macOS; owner-chosen release version
+- [x] Release target chosen by the owner: ships with m28 in **0.1.12**
+- [ ] PR CI on Windows/Linux/macOS; owner-authorized publish and tag `v0.1.12`
 
 ## Non-goals
 

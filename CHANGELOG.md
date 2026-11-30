@@ -2,13 +2,6 @@
 
 ## Unreleased
 
-- Share one watch session between the C ABI and the Node binding (poll, classify, rebuild/recover, re-arm, filter, enrich).
-- Filter workspace-mode watch events through the ignore engine: `node_modules`, `dist`, `.git`, gitignored paths and their `package.json` files no longer reach consumers or trigger rebuilds.
-- Rebuild at most once per poll on topology-manifest or ignore-file changes; re-arm the watcher when the scope plan's watch roots change and emit `scopeRescan` (`scope-added`) for new scopes.
-- Recover only on `overflow`, `watch-failed` and `root-unavailable`; `uncertain-rename` and `platform-other` hints no longer bump `snapshotVersion`.
-- Mark a missing root `degraded` once without version churn; recover, re-arm and emit `scopeRescan` (`root-restored`) when it returns.
-- Clamp `eventBufferCapacity` to 262144; catch panics at the C ABI boundary and borrow handles immutably.
-
 ## 0.1.12
 
 - Evaluate ignore rules relative to the workspace root: an ancestor directory named like a hard default (`build`, `dist`, `target`, `vendor`, `.cache`, …) no longer marks the whole workspace as ignored or drops source scopes.
@@ -18,6 +11,12 @@
 - `explainPath.ignoreRule` reports the original ignore line or hard-default pattern; `planning.ignores` keeps its descriptive format and `schemaVersion` stays 1.
 - `find_owner` respects path-component boundaries (`packages/app` no longer owns `packages/app-admin`) and reuses stored node identities.
 - Canonicalize missing paths through their deepest existing ancestor so deleted-file events resolve under Windows short names and macOS `/var` symlinks.
+- Share one watch session between the C ABI and the Node binding (poll, classify, rebuild/recover, re-arm, filter, enrich).
+- Filter workspace-mode watch events through the ignore engine: `node_modules`, `dist`, `.git`, gitignored paths and their `package.json` files no longer reach consumers or trigger rebuilds.
+- Rebuild at most once per poll on topology-manifest or ignore-file changes; re-arm the watcher when the scope plan's watch roots change and emit `scopeRescan` (`scope-added`) for new scopes.
+- Recover only on `overflow`, `watch-failed` and `root-unavailable`; `uncertain-rename` and `platform-other` hints no longer bump `snapshotVersion`.
+- Mark a missing root `degraded` once without version churn; recover, re-arm and emit `scopeRescan` (`root-restored`) when it returns.
+- Clamp `eventBufferCapacity` to 262144; catch panics at the C ABI boundary and borrow handles immutably.
 
 ## 0.1.11
 

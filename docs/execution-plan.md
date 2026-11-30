@@ -7,7 +7,7 @@ Live status. Update on every meaningful progress.
 - **Active epics:** [m28-ignore-correctness](epics/m28-ignore-correctness/) (`in_progress`, merged in PR #34, awaiting owner-authorized 0.1.12 publish) and [m29-watch-pipeline](epics/m29-watch-pipeline/) (`in_progress`, opened in parallel at the owner's request).
 - **Status:** m27 closed; public **0.1.11** published from `b8e608ccba4ea43295848f2d83bfd04f67fdd46c`.
 - **Owner approval (2026-09-19):** Policies, monitored mailbox and distribution rights confirmed; completion of public launch authorized after readiness checks passed.
-- **Last update:** 2026-11-30 - m28 [PR #34](https://github.com/teamdoticca/argos/pull/34) merged as `a5be853`; 0.1.12 not yet published. m29 watch pipeline rebased onto master on branch `feat/m29-watch-pipeline` (shared watch session, ignore-filtered workspace events, recovery classification, re-arm and root restore); local Windows and Linux gates green; PR opening.
+- **Last update:** 2026-11-30 - m28 [PR #34](https://github.com/teamdoticca/argos/pull/34) merged as `a5be853`; 0.1.12 not yet published. m29 watch pipeline rebased onto master on branch `feat/m29-watch-pipeline` (shared watch session, ignore-filtered workspace events, recovery classification, re-arm and root restore); local Windows and Linux gates green; [PR #35](https://github.com/teamdoticca/argos/pull/35) CI green. Owner chose to ship m28 and m29 together as 0.1.12.
 
 ## Completed
 
@@ -156,7 +156,8 @@ Path: [docs/epics/m29-watch-pipeline](epics/m29-watch-pipeline/)
 - [x] Root loss degrades once; root return recovers, re-arms and emits `root-restored`
 - [x] `eventBufferCapacity` clamp; C ABI panic guard and shared handle borrow
 - [x] Regression tests (12 new): 82 green on Windows, 83 green on Linux via WSL Docker
-- [ ] PR CI (macOS is CI-only); release version decided by the owner
+- [x] Owner decision: ships with m28 in 0.1.12
+- [ ] Merge [PR #35](https://github.com/teamdoticca/argos/pull/35); owner-authorized publish and tag `v0.1.12`
 
 ## Next
 

@@ -50,7 +50,7 @@ Dependency maintenance completed 2026-09-19: [PR #10](https://github.com/teamdot
 
 Packaging maintenance: the managed Argos NuGet wrapper now has a stable public strong-name identity and targets .NET 8, .NET 9, and .NET 10 for C# consumers. This does not change the WorkspaceSnapshot contract, native artifacts, or NuGet publication policy.
 
-Package line **0.1.11** is public ([npm](https://www.npmjs.com/package/@teamdoticca/argos/v/0.1.11), [NuGet](https://www.nuget.org/packages/Argos/0.1.11), [v0.1.11](https://github.com/teamdoticca/argos/releases/tag/v0.1.11)). Bassode should pin `@teamdoticca/argos@0.1.11`. **m28 Ignore correctness** is `in_progress` (root-relative ignore evaluation, case folding, gitignore semantics, owner boundaries; target 0.1.12), merged in [PR #34](https://github.com/teamdoticca/argos/pull/34) and awaiting publish. **m29 Watch pipeline** is `in_progress` in parallel at the owner's request (ignore-filtered watch events, re-arm, recovery classification, shared session).
+Package line **0.1.11** is public ([npm](https://www.npmjs.com/package/@teamdoticca/argos/v/0.1.11), [NuGet](https://www.nuget.org/packages/Argos/0.1.11), [v0.1.11](https://github.com/teamdoticca/argos/releases/tag/v0.1.11)). Bassode should pin `@teamdoticca/argos@0.1.11`. **m28 Ignore correctness** is `in_progress` (root-relative ignore evaluation, case folding, gitignore semantics, owner boundaries; target 0.1.12), merged in [PR #34](https://github.com/teamdoticca/argos/pull/34) and awaiting publish. **m29 Watch pipeline** is `in_progress` in parallel at the owner's request (ignore-filtered watch events, re-arm, recovery classification, shared session) and ships with m28 in 0.1.12.
 
 ## Done
 
