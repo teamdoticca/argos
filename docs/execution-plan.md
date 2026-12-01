@@ -4,10 +4,10 @@ Live status. Update on every meaningful progress.
 
 ## Current
 
-- **Active epic:** none. Release line 0.2.0 (m28–m31) is complete on `master`; publication awaits owner authorization.
-- **Status:** m27 closed; public **0.1.11** published from `b8e608ccba4ea43295848f2d83bfd04f67fdd46c`.
+- **Active epic:** none.
+- **Status:** public **0.2.0** (m28–m31) published from `0f218f4002fb7efb5c0127536bf77239c8b9fe91` ([npm](https://www.npmjs.com/package/@teamdoticca/argos/v/0.2.0), [NuGet](https://www.nuget.org/packages/Argos/0.2.0), [v0.2.0](https://github.com/teamdoticca/argos/releases/tag/v0.2.0)).
 - **Owner approval (2026-09-19):** Policies, monitored mailbox and distribution rights confirmed; completion of public launch authorized after readiness checks passed.
-- **Last update:** 2026-11-30 - Closed m28 ([PR #34](https://github.com/teamdoticca/argos/pull/34)) and m29 ([PR #35](https://github.com/teamdoticca/argos/pull/35)). Owner chose one **0.2.0** release for m28–m31; 0.1.12 will not be published. Versions set to 0.2.0 (in preparation). Closed m30 ([PR #37](https://github.com/teamdoticca/argos/pull/37)) and m31 ([PR #38](https://github.com/teamdoticca/argos/pull/38)).
+- **Last update:** 2026-11-30 - Closed m28 ([PR #34](https://github.com/teamdoticca/argos/pull/34)) and m29 ([PR #35](https://github.com/teamdoticca/argos/pull/35)). Owner chose one **0.2.0** release for m28–m31; 0.1.12 will not be published. Versions set to 0.2.0 (in preparation). Closed m30 ([PR #37](https://github.com/teamdoticca/argos/pull/37)) and m31 ([PR #38](https://github.com/teamdoticca/argos/pull/38)). Owner authorized publication; 0.2.0 published to npmjs ([run](https://github.com/teamdoticca/argos/actions/runs/46511950555)) and nuget.org ([run](https://github.com/teamdoticca/argos/actions/runs/46511956986)), fresh consumers verified, tag `v0.2.0` created.
 
 ## Completed
 
@@ -167,10 +167,10 @@ Path: [docs/done/m31-typed-contract](done/m31-typed-contract/)
 
 ## Next
 
-1. Bassode pins `@teamdoticca/argos@0.1.11` until 0.2.0 ships.
-2. Release line 0.2.0: m28–m31 merged; publish 0.2.0 with migration notes after owner authorization, following the [release checklist](RELEASING.md).
+1. Bassode moves from `@teamdoticca/argos@0.1.11` to `0.2.0` using the CHANGELOG migration notes.
+2. No epic is active; the next one needs owner direction.
 3. Mnemon integration updates and an optional MCP wrapper epic remain separately scoped (not started).
-4. Follow the [release checklist](RELEASING.md) for future versions; never republish 0.1.11 or retarget its tag; never publish 0.1.12.
+4. Follow the [release checklist](RELEASING.md) for future versions; never republish 0.2.0 or earlier versions or retarget their tags; never publish 0.1.12.
 
 ## Blockers
 

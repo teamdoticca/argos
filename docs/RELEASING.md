@@ -21,7 +21,7 @@ Doticca maintains the release process. Repository preparation does not authorize
 
 ## Versioning
 
-Keep Cargo.toml/Cargo.lock, bindings/npm/package.json/package-lock.json and bindings/nuget/Argos/Argos.csproj aligned. Update CHANGELOG.md. Do not overwrite an existing public version. The next release is 0.2.0, which collects m28 through m31; 0.1.12 was prepared but never published and must not be used. 0.1.11 and earlier versions must not be republished. During 0.x, breaking changes belong in a new minor version and require migration notes; patch releases should remain compatible.
+Keep Cargo.toml/Cargo.lock, bindings/npm/package.json/package-lock.json and bindings/nuget/Argos/Argos.csproj aligned. Update CHANGELOG.md. Do not overwrite an existing public version. 0.2.0 collected m28 through m31; 0.1.12 was prepared but never published and must not be used. 0.2.0 and earlier versions must not be republished. During 0.x, breaking changes belong in a new minor version and require migration notes; patch releases should remain compatible.
 
 ## Publication
 
@@ -50,3 +50,9 @@ Local and hosted evidence is recorded in the [readiness status](done/m23-public-
 On 2026-09-19, the separately authorized release published npm and NuGet 0.1.8 from 96bb1686ba90d8aaaf400c2e96cb7da7f4d8bad8. Both protected environments require maintainer approval and restrict deployments to master. npm and NuGet Trusted Publishing succeeded without a long-lived token fallback. Fresh public consumers passed Open/query and watch tests; npm signature/provenance and NuGet repository-signature verification passed.
 
 The old argos-github-actions npm token was revoked only after OIDC succeeded, and the unused NPM_TOKEN GitHub secret was removed. NUGET_USER remains an account selector. Protected v0.1.8 points to the published SHA; the [GitHub release](https://github.com/teamdoticca/argos/releases/tag/v0.1.8) contains actual registry archives, SHA256 hashes and workflow links. Full evidence and the Intel Mac pack-only limitation are recorded in [m25 status](done/m25-package-release/status.md). Future releases must use a new version.
+
+## Completed 0.2.0 Release
+
+On 2026-11-30 the owner authorized publication of 0.2.0 (m28–m31, with breaking changes and migration notes). Release prep merged in [PR #40](https://github.com/teamdoticca/argos/pull/40) at `0f218f4002fb7efb5c0127536bf77239c8b9fe91`. Dry runs of pack-npm and pack-nuget passed on that commit; the nupkg contained all five native RIDs, README and license, and the npm build produced all three addons. Publication ran from the same commit with maintainer approval of the protected environments: npm ([run](https://github.com/teamdoticca/argos/actions/runs/46511950555)) with provenance, NuGet ([run](https://github.com/teamdoticca/argos/actions/runs/46511956986)) via Trusted Publishing.
+
+Fresh consumers installed from the public registries passed open, validation, platform info and watch on Windows (npm on Node 24; NuGet on net8.0 win-x64). `npm audit signatures` verified the attestation and `dotnet nuget verify` accepted the repository signature. SHA256: `teamdoticca-argos-0.2.0.tgz` e1073180c92c6e424568b8226dea20d892e321c9dd36404a94bc02a0485e50a3, `argos.0.2.0.nupkg` fc847862529f79f3c65813c3b1eedfb3f4b355096e064da9be4b354b58376eec. Protected tag `v0.2.0` points to the published SHA; the [GitHub release](https://github.com/teamdoticca/argos/releases/tag/v0.2.0) carries the changelog, workflow links and hashes. Consumer checks on Linux and macOS were not repeated against the registries; CI smokes covered them before publication.
